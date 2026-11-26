@@ -5,6 +5,7 @@ import { Check, Download, Loader2, Pencil } from "lucide-react";
 import BriefView from "./BriefView";
 import ExamPlanView from "./ExamPlanView";
 import ExamPlanEditor from "./ExamPlanEditor";
+import VisitTranscript from "./VisitTranscript";
 import cleanPlan from "./cleanPlan";
 import useBriefJob from "./useBriefJob";
 import useExamPlanJob from "./useExamPlanJob";
@@ -210,10 +211,13 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
 
         {active === "visit" &&
           (visit ? (
-            <p className="flex items-center gap-2 text-sm text-emerald-800">
-              <Check size={16} />
-              Visit recorded at {new Date(visit.saved_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-            </p>
+            <>
+              <p className="flex items-center gap-2 text-sm text-emerald-800">
+                <Check size={16} />
+                Visit recorded at {new Date(visit.saved_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+              </p>
+              <VisitTranscript sessionId={visit.session_id} />
+            </>
           ) : (
             <p className="text-sm text-gray-600">
               Record the visit with Ambient AI. Generate the visit note there, then come back for the Exam Plan.

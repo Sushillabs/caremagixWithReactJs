@@ -22,5 +22,17 @@ export const saveExamPlan = (runId, data) => http.put(`/v1/diagnosis-report/runs
 export const downloadExamPlanPdf = (runId) =>
   http.get(`/v1/diagnosis-report/runs/${runId}/pdf`, { withAuth: true, responseType: "blob" });
 
+const DUMMY_TRANSCRIPT =
+  "Doctor: Good morning, how have you been feeling since the last visit? Patient: Mostly okay, but I get short of breath when I climb the stairs. " +
+  "Doctor: Any chest pain or swelling in your legs? Patient: No chest pain. My ankles swell a little by the evening. " +
+  "Doctor: Are you taking the water pill every day? Patient: Most days, I sometimes skip it when I go out. " +
+  "Doctor: Okay, let's check your blood pressure and listen to your lungs.";
+
+// Dummy until BE adds GET /ambient-ai/session/:session_id
+export const getAmbientSession = (sessionId) =>
+  new Promise((resolve) => {
+    setTimeout(() => resolve({ session_id: sessionId, transcript: DUMMY_TRANSCRIPT }), 600);
+  });
+
 export const getLatestExamPlan = (patientKey) =>
   http.get(`/v1/diagnosis-report/patients/${encodeURIComponent(patientKey)}/latest`, { withAuth: true });
