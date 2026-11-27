@@ -16,6 +16,9 @@ function buildInitialFields(pd) {
     M0030_START_CARE_DT: ymdToISO(v("M0030_START_CARE_DT")),
     M0032_ROC_DT: ymdToISO(v("M0032_ROC_DT")),
     M0032_NA: v("M0032_NA") === "1",
+    address_line1: v("address_line1"),
+    address_line2: v("address_line2"),
+    city: v("city"),
     M0050_PAT_ST: v("M0050_PAT_ST"),
     M0060_PAT_ZIP: v("M0060_PAT_ZIP"),
     M0063_MEDICARE_NUM: v("M0063_MEDICARE_NUM"),
@@ -79,6 +82,9 @@ export default function PrefillDemographics({
       M0030_START_CARE_DT: isoToYMD(fields.M0030_START_CARE_DT),
       M0032_ROC_DT: isoToYMD(fields.M0032_ROC_DT),
       M0032_NA: fields.M0032_NA ? "1" : "0",
+      address_line1: fields.address_line1.trim(),
+      address_line2: fields.address_line2.trim(),
+      city: fields.city.trim(),
       M0050_PAT_ST: fields.M0050_PAT_ST,
       M0060_PAT_ZIP: fields.M0060_PAT_ZIP.trim(),
       M0063_MEDICARE_NUM: fields.M0063_MEDICARE_NUM.trim(),
@@ -187,6 +193,18 @@ export default function PrefillDemographics({
       <hr className="my-3 border-gray-200" />
       <p className="mb-2 text-xs font-semibold uppercase text-blue-900">Patient Demographics</p>
       <div className="mb-3 grid grid-cols-2 gap-3">
+        <div className="col-span-2">
+          <label className={labelCls}>Address Line 1</label>
+          <input value={fields.address_line1} disabled={readOnly} onChange={(e) => set("address_line1", e.target.value)} maxLength={100} placeholder="Street address" className={inputCls} />
+        </div>
+        <div>
+          <label className={labelCls}>Address Line 2</label>
+          <input value={fields.address_line2} disabled={readOnly} onChange={(e) => set("address_line2", e.target.value)} maxLength={100} placeholder="Apt, unit (optional)" className={inputCls} />
+        </div>
+        <div>
+          <label className={labelCls}>City</label>
+          <input value={fields.city} disabled={readOnly} onChange={(e) => set("city", e.target.value)} maxLength={60} placeholder="City" className={inputCls} />
+        </div>
         <div>
           <label className={labelCls}>Patient State (M0050) *</label>
           <select value={fields.M0050_PAT_ST} disabled={readOnly} onChange={(e) => set("M0050_PAT_ST", e.target.value)} className={inputCls}>
