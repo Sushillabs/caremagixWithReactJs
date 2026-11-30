@@ -4,7 +4,8 @@ import useDeepgramVoice from "./useDeepgramVoice";
 import useStopVoiceOnAuthError from "./useStopVoiceOnAuthError";
 import useRefreshOpenPatient, { NEW_DOC_REFRESH_DELAY_MS } from "./useRefreshOpenPatient";
 import { getPhysicianAmbientVoiceToken, physicianAmbientStart, physicianAmbientStop, physicianAmbientSave } from "../api/hospitalApi";
-import { rememberAmbientVisit } from "../features/previsit/ambientVisit";
+import { useQueryClient } from "@tanstack/react-query";
+import { ambientVisitKey } from "../features/previsit/useAmbientVisit";
 import { toPatientKey } from "../features/previsit/previsitApi";
 
 // Matches the labels ambient_ai/agent.py's format_note_text writes — query_api.py's
@@ -36,7 +37,7 @@ function rebuildNoteText(originalNoteText, soapFields) {
 // interview onto useAgentChat's generic {session_id, message} contract.
 export default function usePhysicianAmbientSession() {
   const patientData = useSelector((state) => state?.patientsingledata?.value);
-  const userId = useSelector((state) => state?.auth?.value?.user_id);
+  const queryClient = useQueryClient();
   const refreshOpenPatient = useRefreshOpenPatient();
 
   const [phase, setPhase] = useState("idle"); // idle | recording | generating | review | saving | saved
@@ -136,7 +137,7 @@ export default function usePhysicianAmbientSession() {
       setNoteText(session.note_text || "");
       setTranscriptPreview(session.transcript || transcript);
       setPhase("review");
-      rememberAmbientVisit(userId, toPatientKey(activePatientNameRef.current), sessionId);
+      queryClient.invalidateQueries({ queryKey: ambientVisitKey(toPatientKey(activePatientNameRef.current)) });
     } catch (err) {
       // Stays on "review" with soap left unset — the panel shows a retry
       // action that just calls stopAndGenerate again (safe: mic is already
@@ -145,7 +146,7 @@ export default function usePhysicianAmbientSession() {
       setError(errorMessage(err, "Could not generate the visit note"));
       setPhase("review");
     }
-  }, [voice, sessionId, pushUtterance, userId]);
+  }, [voice, sessionId, pushUtterance, queryClient]);
 
   const saveNote = useCallback(
     async (editedSoap) => {

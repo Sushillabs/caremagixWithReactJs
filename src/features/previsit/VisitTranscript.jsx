@@ -1,20 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { getAmbientSession } from "./previsitApi";
 
-export default function VisitTranscript({ sessionId }) {
+export default function VisitTranscript({ visit }) {
   const [open, setOpen] = useState(true);
-
-  const session = useQuery({
-    queryKey: ["ambientSession", sessionId],
-    queryFn: () => getAmbientSession(sessionId),
-    enabled: !!sessionId,
-    retry: false,
-  });
-
-  const notFound = session.error?.response?.status === 404;
-  const transcript = session.data?.transcript?.trim();
+  const transcript = visit?.transcript?.trim();
+  const isRecording = visit?.status === "listening" && !transcript;
 
   return (
     <div className="space-y-2">
@@ -29,10 +19,11 @@ export default function VisitTranscript({ sessionId }) {
 
       {open && (
         <div className="max-h-72 overflow-y-auto rounded-md border border-gray-100 bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">
-          {session.isLoading && <p className="text-gray-400">Loading transcript...</p>}
-          {notFound && <p className="text-amber-700">Visit recording expired. Record again to see the transcript.</p>}
-          {session.isError && !notFound && <p className="text-red-600">Could not load the transcript. Please try again.</p>}
-          {session.isSuccess && <p className="whitespace-pre-wrap break-words">{transcript || "No transcript captured."}</p>}
+          {isRecording ? (
+            <p className="text-gray-400">Recording in progress...</p>
+          ) : (
+            <p className="whitespace-pre-wrap break-words">{transcript || "No transcript captured."}</p>
+          )}
         </div>
       )}
 

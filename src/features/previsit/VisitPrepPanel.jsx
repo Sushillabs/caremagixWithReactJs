@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
 import { Link, useOutletContext } from "react-router-dom";
-import { Check, Download, Loader2, Pencil } from "lucide-react";
+import { Check, Download, FileText, Loader2, Pencil } from "lucide-react";
 import BriefView from "./BriefView";
 import ExamPlanView from "./ExamPlanView";
 import ExamPlanEditor from "./ExamPlanEditor";
@@ -9,7 +8,7 @@ import VisitTranscript from "./VisitTranscript";
 import cleanPlan from "./cleanPlan";
 import useBriefJob from "./useBriefJob";
 import useExamPlanJob from "./useExamPlanJob";
-import { getAmbientVisit } from "./ambientVisit";
+import useAmbientVisit from "./useAmbientVisit";
 import { toPatientKey } from "./previsitApi";
 import { examPlanProgress, previsitProgress } from "./useVisitPrepRun";
 import { visibleVisitPrep } from "./visibleVisitPrep";
@@ -21,6 +20,32 @@ const STEPS = [
 ];
 
 const PRIMARY_BTN = "min-h-8 shrink-0 rounded-md bg-emerald-800 px-2.5 text-xs font-medium text-white hover:bg-emerald-900 disabled:opacity-50";
+// BE sends UTC times without a timezone ("2026-11-30T07:35:33"), which the browser would read as local time.
+const asUtc = (value) => (/(Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`);
+
+const formatWhen = (value) =>
+  value ? new Date(asUtc(value)).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
+function VersionPicker({ versions, selectedRunId, onSelect }) {
+  if (versions.length < 2) return null;
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+      Version
+      <select
+        value={selectedRunId || ""}
+        onChange={(e) => onSelect(e.target.value)}
+        className="min-h-8 max-w-full rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-700"
+      >
+        {versions.map((v) => (
+          <option key={v.run_id} value={v.run_id}>
+            {`v${v.version}${v.is_active ? " (active)" : ""} · ${formatWhen(v.created_at || v.updated_at)}`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 const SECONDARY_BTN =
   "flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50";
 
@@ -75,9 +100,9 @@ function RunningBanner({ text }) {
 
 export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbientAi }) {
   const [active, setActive] = useState(STEPS.some((step) => step.key === initialStep) ? initialStep : "brief");
-  const userId = useSelector((state) => state.auth?.value?.user_id);
   const patientKey = toPatientKey(patientName);
-  const visit = getAmbientVisit(userId, patientKey);
+  const ambient = useAmbientVisit(patientKey);
+  const visit = ambient.visit;
   const briefJob = useBriefJob(patientName);
   const examJob = useExamPlanJob(patientName, visit);
   const { setAssistantHidden } = useOutletContext() || {};
@@ -99,6 +124,7 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
 
   const [draft, setDraft] = useState(null);
   const [justSaved, setJustSaved] = useState(false);
+  const [saveAsNew, setSaveAsNew] = useState(false);
   const isEditing = !!draft;
   const isDirty = isEditing && JSON.stringify(draft) !== JSON.stringify(examJob.plan);
 
@@ -106,6 +132,7 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
 
   const startEdit = () => {
     setJustSaved(false);
+    setSaveAsNew(false);
     setDraft(structuredClone(examJob.plan));
   };
 
@@ -114,7 +141,7 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
   };
 
   const saveEdit = async () => {
-    const ok = await examJob.save(cleanPlan(draft));
+    const ok = await examJob.save(cleanPlan(draft), saveAsNew);
     if (ok) {
       setDraft(null);
       setJustSaved(true);
@@ -125,6 +152,11 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
     if (key === active || !confirmDiscard()) return;
     setDraft(null);
     setActive(key);
+  };
+
+  const selectVersion = (runId) => {
+    setJustSaved(false);
+    examJob.selectVersion(runId);
   };
 
   const generateExamPlan = () => {
@@ -160,12 +192,24 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
           </>
         )}
         {active === "visit" && (
-          <button type="button" onClick={onOpenAmbientAi} className={PRIMARY_BTN}>
-            {visit ? "Record again" : "Open Ambient AI"}
-          </button>
+          <>
+            {visit?.pdf_path && (
+              <button type="button" onClick={() => window.open(visit.pdf_path, "_blank")} className={SECONDARY_BTN}>
+                <FileText size={14} />
+                View SOAP notes
+              </button>
+            )}
+            <button type="button" onClick={onOpenAmbientAi} className={PRIMARY_BTN}>
+              {visit ? "Record again" : "Open Ambient AI"}
+            </button>
+          </>
         )}
         {active === "exam" && isEditing && (
           <>
+            <label className="flex min-h-8 items-center gap-1.5 text-xs text-gray-600">
+              <input type="checkbox" checked={saveAsNew} onChange={(e) => setSaveAsNew(e.target.checked)} disabled={examJob.isSaving} />
+              Save as new version
+            </label>
             <button type="button" onClick={cancelEdit} disabled={examJob.isSaving} className={SECONDARY_BTN}>
               Cancel
             </button>
@@ -177,6 +221,12 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
         {active === "exam" && !isEditing && (
           <>
             {examJob.plan && examJob.runId && !examJob.isRunning && (
+              <button type="button" onClick={examJob.downloadPdf} disabled={examJob.isDownloading} className={SECONDARY_BTN}>
+                <Download size={14} />
+                {examJob.isDownloading ? "Downloading..." : "Download PDF"}
+              </button>
+            )}
+            {examJob.plan && examJob.runId && !examJob.isRunning && !examJob.isOldVersion && (
               <button type="button" onClick={startEdit} className={SECONDARY_BTN}>
                 <Pencil size={14} />
                 Edit
@@ -209,20 +259,26 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
           </>
         )}
 
-        {active === "visit" &&
-          (visit ? (
-            <>
-              <p className="flex items-center gap-2 text-sm text-emerald-800">
-                <Check size={16} />
-                Visit recorded at {new Date(visit.saved_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+        {active === "visit" && (
+          <>
+            {ambient.isLoading && <p className="text-sm text-gray-400">Loading...</p>}
+            {ambient.error && <p className="text-sm text-red-600">{ambient.error}</p>}
+            {visit && (
+              <>
+                <p className="flex items-center gap-2 text-sm text-emerald-800">
+                  <Check size={16} />
+                  Visit recorded {formatWhen(visit.generated_at || visit.saved_at || visit.started_at)}
+                </p>
+                <VisitTranscript visit={visit} />
+              </>
+            )}
+            {!ambient.isLoading && !ambient.error && !visit && (
+              <p className="text-sm text-gray-600">
+                No visit recorded yet. Record the visit with Ambient AI, generate the visit note there, then come back for the Exam Plan.
               </p>
-              <VisitTranscript sessionId={visit.session_id} />
-            </>
-          ) : (
-            <p className="text-sm text-gray-600">
-              Record the visit with Ambient AI. Generate the visit note there, then come back for the Exam Plan.
-            </p>
-          ))}
+            )}
+          </>
+        )}
 
         {active === "exam" && (
           <>
@@ -238,9 +294,9 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
                 </button>
               </p>
             )}
-            {hasBrief && !visit && !examJob.plan && (
+            {hasBrief && !ambient.isLoading && !visit && !examJob.plan && (
               <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-800">
-                No visit recorded here yet. The latest Ambient AI visit for this patient will be used.{" "}
+                No Ambient AI visit found for this patient. Record the visit first.{" "}
                 <button type="button" onClick={onOpenAmbientAi} className="inline-flex min-h-8 items-center font-medium underline">
                   Open Ambient AI
                 </button>
@@ -250,13 +306,20 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
             {examJob.error && <p className="text-sm text-red-600">{examJob.error}</p>}
             {examJob.isLoading && <p className="text-sm text-gray-400">Loading...</p>}
             {hasBrief && !examJob.isLoading && !examJob.plan && !examJob.isRunning && <p className="text-sm text-gray-500">No exam plan yet.</p>}
+            {!isEditing && (
+              <VersionPicker versions={examJob.versions} selectedRunId={examJob.selectedRunId} onSelect={selectVersion} />
+            )}
+            {examJob.isOldVersion && !isEditing && (
+              <p className="rounded-md bg-gray-100 px-2.5 py-1.5 text-xs text-gray-600">
+                Viewing old version v{examJob.version}. Select the active version to edit.
+              </p>
+            )}
             {examJob.saveError && <p className="text-sm text-red-600">{examJob.saveError}</p>}
             {justSaved && !isEditing && <p className="text-sm text-emerald-700">Exam plan saved.</p>}
             {examJob.edited && !isEditing && (
               <p className="text-xs text-gray-500">
                 Edited by physician
-                {examJob.editedAt &&
-                  ` · ${new Date(examJob.editedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
+                {examJob.editedAt && ` · ${formatWhen(examJob.editedAt)}`}
               </p>
             )}
             {isEditing && <ExamPlanEditor draft={draft} setDraft={setDraft} />}

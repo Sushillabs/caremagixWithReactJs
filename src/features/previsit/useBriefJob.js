@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setJobsId } from "../../redux/jobsIdslice";
 import { downloadPrevisitPdf, getLatestPrevisit, startPrevisit, toPatientKey } from "./previsitApi";
 import { isRunDone, useVisitPrepRun } from "./useVisitPrepRun";
+import { pdfFileName, saveBlob } from "./downloadPdf";
 
 function startErrorText(err) {
   const status = err?.response?.status;
@@ -19,20 +20,6 @@ function pdfErrorText(err) {
   return "Could not create the PDF. Please try again.";
 }
 
-function saveBlob(blob, fileName) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-const pdfFileName = (patientKey) =>
-  `${patientKey
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("_")}_Previsit_Brief.pdf`;
 
 export default function useBriefJob(patientName) {
   const dispatch = useDispatch();
@@ -88,7 +75,7 @@ export default function useBriefJob(patientName) {
     setIsDownloading(true);
     try {
       const blob = await downloadPrevisitPdf(result.run_id);
-      saveBlob(blob, pdfFileName(patientKey));
+      saveBlob(blob, pdfFileName(patientKey, "Previsit_Brief"));
     } catch (err) {
       setPdfError(pdfErrorText(err));
     } finally {
