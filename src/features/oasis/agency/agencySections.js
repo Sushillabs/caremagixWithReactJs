@@ -840,185 +840,31 @@ export const AGENCY_SECTIONS = [
       { type: "notes", key: "referral_comments", label: "Referral comments", showWhen: isHighFallRisk },
     ],
   },
+
   {
-    id: "Miscellaneous",
+    id: "misc",
     label: "Miscellaneous",
-    hint: "",
-    // blocks: [
-    //   {
-    //     type: "score",
-    //     rows: [
-    //       {
-    //         key: "consciousness",
-    //         label: "A. Level of Consciousness / Mental Status",
-    //         options: [opt("0", "Alert and oriented x3"), opt("2", "Disoriented x3 at all times"), opt("4", "Intermittent confusion")],
-    //         suggest: {
-    //           source: "M1700",
-    //           fields: ["M1700_COG_FUNCTION"],
-    //           compute: ([m1700]) => {
-    //             const code = cmsCode(m1700);
-    //             if (code === null) return null;
-    //             if (code === 0) return "0";
-    //             return code === 4 ? "2" : "4";
-    //           },
-    //         },
-    //       },
-    //       {
-    //         key: "falls_history",
-    //         label: "B. History of Falls (past 3 months)",
-    //         options: [opt("0", "No falls"), opt("2", "1–2 falls"), opt("4", "3 or more falls")],
-    //       },
-    //       {
-    //         key: "ambulation",
-    //         label: "C. Ambulation / Elimination Status",
-    //         options: [
-    //           opt("0", "Ambulatory and continent"),
-    //           opt("2", "Chair bound and requires assist with toileting"),
-    //           opt("4", "Ambulatory and incontinent"),
-    //         ],
-    //         suggest: {
-    //           source: "M1860 + M1610/M1620",
-    //           fields: ["M1860_CRNT_AMBLTN", "M1610_UR_INCONT", "M1620_BWL_INCONT"],
-    //           compute: ([m1860, m1610, m1620]) => {
-    //             const walk = cmsCode(m1860);
-    //             const urine = cmsCode(m1610);
-    //             if (walk === null || urine === null) return null;
-    //             if (walk >= 4) return "2";
-    //             const bowel = cmsCode(m1620);
-    //             const incontinent = urine === 1 || (bowel !== null && bowel >= 1);
-    //             return incontinent ? "4" : "0";
-    //           },
-    //         },
-    //       },
-    //       {
-    //         key: "vision",
-    //         label: "D. Vision Status",
-    //         options: [opt("0", "Adequate (with or without glasses)"), opt("2", "Poor (with or without glasses)"), opt("4", "Legally blind")],
-    //         suggest: {
-    //           source: "B1000",
-    //           fields: ["B1000"],
-    //           compute: ([b1000]) => {
-    //             const code = cmsCode(b1000);
-    //             if (code === null) return null;
-    //             if (code === 0) return "0";
-    //             return code <= 2 ? "2" : "4";
-    //           },
-    //         },
-    //       },
-    //     ],
-    //   },
-    //   {
-    //     type: "checks",
-    //     title: "E. Gait and Balance (stand without assist, walk forward, through a doorway, then turn)",
-    //     items: [
-    //       check("gait_normal", "Normal/safe gait and balance (0)"),
-    //       check("gait_balance_standing", "Balance problem while standing (+1)"),
-    //       check("gait_balance_walking", "Balance problem while walking (+1)"),
-    //       check("gait_coordination", "Decreased muscular coordination (+1)"),
-    //       check("gait_doorway", "Change in gait pattern through doorway (+1)"),
-    //       check("gait_turns", "Jerking or unstable when making turns (+1)"),
-    //       check("gait_assistance", "Requires assistance — person, furniture/walls or device (+1)"),
-    //     ],
-    //   },
-    //   {
-    //     type: "score",
-    //     rows: [
-    //       {
-    //         key: "orthostatic",
-    //         label: "F. Orthostatic Changes",
-    //         options: [
-    //           opt("0", "No drop in BP lying to standing; no change in heart rhythm"),
-    //           opt("2", "Drop < 20 mmHg; heart rate increase < 20"),
-    //           opt("4", "Drop > 20 mmHg; heart rate increase > 20"),
-    //         ],
-    //       },
-    //       {
-    //         key: "medications",
-    //         label:
-    //           "G. Medications (anesthetics, antihistamines, cathartics, diuretics, antihypertensives, antiseizure, benzodiazepines, hypoglycemics, psychotropics, sedatives/hypnotics)",
-    //         options: [
-    //           opt("0", "None taken currently or in past 7 days"),
-    //           opt("2", "Takes 1–2 of these currently or in past 7 days"),
-    //           opt("4", "Takes 3–4 of these currently or in past 7 days"),
-    //         ],
-    //       },
-    //     ],
-    //   },
-    //   {
-    //     type: "checks",
-    //     items: [check("medication_change", "Change in these medications or doses in past 5 days (+1)")],
-    //   },
-    //   {
-    //     type: "score",
-    //     rows: [
-    //       {
-    //         key: "diseases",
-    //         label:
-    //           "H. Predisposing Diseases (hypertension, vertigo, CVA, Parkinson's, loss of limb(s), seizures, arthritis, osteoporosis, fractures)",
-    //         options: [opt("0", "None present"), opt("2", "1–2 present"), opt("4", "3 or more present")],
-    //       },
-    //     ],
-    //   },
-    //   {
-    //     type: "checks",
-    //     title: "I. Equipment Issues",
-    //     items: [
-    //       check("equipment_none", "No risk factors noted (0)"),
-    //       check("equipment_oxygen", "Oxygen tubing (+1)"),
-    //       check("equipment_device_use", "Inappropriate or inconsistent use of assistive device (+1)"),
-    //       check("equipment_needs", "Equipment needs (+1)"),
-    //       check("equipment_other", "Other (+1)", [{ key: "equipment_other_detail", placeholder: "Specify" }]),
-    //     ],
-    //   },
-    //   {
-    //     type: "total",
-    //     compute: fallRiskTotal,
-    //     incompleteText: "Answer A, B, C, D, F, G and H to see the total.",
-    //     level: (total) =>
-    //       total >= 10
-    //         ? { text: "High risk for falls", tone: "red", note: "Score 10 or more: complete the referral section below." }
-    //         : { text: "Not high risk", tone: "green" },
-    //   },
-    //   {
-    //     type: "choice",
-    //     key: "patient_informed",
-    //     label: "Patient informed of fall risk results and prevention recommendations",
-    //     options: [...YES_NO, ["see_visit_documentation", "See visit documentation"]],
-    //   },
-    //   { type: "notes", key: "informed_comments", label: "Comments" },
-    //   {
-    //     type: "image",
-    //     title: "Fall Risk Assessment Algorithm",
-    //     src: fallRiskAlgorithm,
-    //     alt: "Fall risk algorithm: score 10 or more leads to referrals to PT, MSW, OT, SN and Aide",
-    //     showWhen: isHighFallRisk,
-    //   },
-    //   {
-    //     type: "checks",
-    //     title: "Additional services requested",
-    //     showWhen: isHighFallRisk,
-    //     items: [
-    //       check("service_sn", "SN"),
-    //       check("service_pt", "PT"),
-    //       check("service_ot", "OT"),
-    //       check("service_msw", "MSW"),
-    //       check("service_aide", "Aide"),
-    //       check("service_other", "Other", [{ key: "service_other_detail", placeholder: "Specify" }]),
-    //     ],
-    //   },
-    //   {
-    //     type: "checks",
-    //     title: "If no additional services requested, reason",
-    //     showWhen: isHighFallRisk,
-    //     items: [
-    //       check("no_service_already_ordered", "Discipline already ordered"),
-    //       check("no_service_assessed_30_days", "Patient assessed by this discipline within last 30 days"),
-    //       check("no_service_refused", "Patient refused additional discipline"),
-    //     ],
-    //   },
-    //   { type: "notes", key: "referral_comments", label: "Referral comments", showWhen: isHighFallRisk },
-    // ],
+    blocks: [
+      {
+        type: "choice",
+        key: "dnr",
+        label: "DNR (Do Not Resuscitate) order in place",
+        options: YES_NO,
+      },
+      {
+        type: "choice",
+        key: "resuscitation",
+        title: "Advance Directives / Healthcare Proxy",
+        label: "Resuscitation preference",
+        options: [
+          ["full", "Full resuscitation"],
+          ["partial", "Partial resuscitation"],
+        ],
+        showWhen: (values) => values.dnr === "no",
+      },
+    ],
   },
+
   {
     id: "signature",
     label: "Staff Signature",
