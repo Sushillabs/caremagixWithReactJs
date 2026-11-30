@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveOasisForm, getOasisForm, clearOasisForm, saveAgencyAssessment } from "../api/oasisApi";
+import { saveOasisForm, getOasisForm, clearOasisForm } from "../api/oasisApi";
 import { buildSavePayload } from "./payload";
 import { AGENCY_KEY } from "../agency/agencySections";
 
@@ -23,8 +23,8 @@ function draftKey(formKey, patientId) {
  */
 export function useOasisSaveLoad({ formKey, patientId, patientName, schema }) {
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error
-  const [agencyStatus, setAgencyStatus] = useState("idle");
   const timerRef = useRef(null);
+  const hasAgency = schema.sections.some((section) => section.agency);
 
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
 
@@ -62,7 +62,8 @@ export function useOasisSaveLoad({ formKey, patientId, patientName, schema }) {
         throw new Error("Patient id is required to save.");
       }
       setStatus("saving");
-      const payload = buildSavePayload(schema, values);
+      const cmsPayload = buildSavePayload(schema, values);
+      const payload = hasAgency ? { ...cmsPayload, [AGENCY_KEY]: values[AGENCY_KEY] } : cmsPayload;
       try {
         await saveOasisForm({
           patient_name: patientName,
@@ -80,55 +81,45 @@ export function useOasisSaveLoad({ formKey, patientId, patientName, schema }) {
         throw err;
       }
     },
-    [formKey, patientId, patientName, schema]
-  );
-
-  const saveAgencyToServer = useCallback(
-    async (agency) => {
-      if (!patientId) {
-        setAgencyStatus("error");
-        throw new Error("Patient id is required to save.");
-      }
-      setAgencyStatus("saving");
-      try {
-        await saveAgencyAssessment({
-          patient_name: patientName,
-          patient_id: patientId,
-          form_name: formKey,
-          [AGENCY_KEY]: agency,
-        });
-        setAgencyStatus("saved");
-      } catch (err) {
-        setAgencyStatus("error");
-        throw err;
-      }
-    },
-    [formKey, patientId, patientName]
+    [formKey, patientId, patientName, schema, hasAgency]
   );
 
   const loadFromServer = useCallback(async () => {
     const res = await getOasisForm({ patient_name: patientName, patient_id: patientId, form_name: formKey });
+    const values = res?.raw_data || res?.mapped_data || null;
     return {
-      values: res?.raw_data || res?.mapped_data || null,
+      values,
       patientDetails: res?.patient_details ?? null,
-      agency: res?.[AGENCY_KEY] ?? null,
+      agency: values?.[AGENCY_KEY] ?? null,
     };
   }, [formKey, patientId, patientName]);
 
-  const clearOnServer = useCallback(async () => {
-    clearLocalDraft();
-    if (!patientId && !patientName) return;
-    await clearOasisForm({ patient_id: patientId, patient_name: patientName, form_name: formKey });
-  }, [clearLocalDraft, formKey, patientId, patientName]);
+  const clearOnServer = useCallback(
+    async (agency) => {
+      clearLocalDraft();
+      if (!patientId && !patientName) return;
+      await clearOasisForm({ patient_id: patientId, patient_name: patientName, form_name: formKey });
+      if (!hasAgency || !agency) return;
+      // The BE clear empties the whole form column, so put the non-CMS data back.
+      const agencyOnly = { [AGENCY_KEY]: agency };
+      await saveOasisForm({
+        patient_name: patientName,
+        patient_id: patientId,
+        form_name: formKey,
+        submitted_at: new Date().toISOString(),
+        raw_data: agencyOnly,
+        mapped_data: agencyOnly,
+      });
+    },
+    [clearLocalDraft, formKey, patientId, patientName, hasAgency]
+  );
 
   return {
     status,
-    agencyStatus,
     scheduleLocalSave,
     loadLocalDraft,
     clearLocalDraft,
     saveToServer,
-    saveAgencyToServer,
     loadFromServer,
     clearOnServer,
   };

@@ -68,15 +68,16 @@ function OasisFormShell({ schema }) {
   const withAgency = (values, savedAgency) =>
     hasAgency ? { ...values, [AGENCY_KEY]: agencyValues(savedAgency) } : values;
 
-  const [savedSnapshot, setSavedSnapshot] = useState({ cms: null, agency: null });
-  const cmsSnapshotOf = (values) => JSON.stringify(collectPayload(schema, values));
-  const agencySnapshotOf = (values) => JSON.stringify(values?.[AGENCY_KEY] ?? null);
+  const [savedSnapshot, setSavedSnapshot] = useState(null);
+  const snapshotOf = (values) =>
+    JSON.stringify([collectPayload(schema, values), hasAgency ? values?.[AGENCY_KEY] ?? null : null]);
   const resetAndMarkSaved = (values) => {
     methods.reset(values);
-    setSavedSnapshot({ cms: cmsSnapshotOf(values), agency: agencySnapshotOf(values) });
+    setSavedSnapshot(snapshotOf(values));
   };
+  const markSaved = (values) => setSavedSnapshot(snapshotOf(values));
 
-  const { status, agencyStatus, saveToServer, saveAgencyToServer, loadFromServer, clearOnServer } = useOasisSaveLoad({
+  const { status, saveToServer, loadFromServer, clearOnServer } = useOasisSaveLoad({
     formKey: schema.formKey,
     patientId,
     patientName,
@@ -127,33 +128,20 @@ function OasisFormShell({ schema }) {
   const activeSection = schema.sections.find((s) => s.id === activeSectionId) ?? schema.sections[0];
   const validationIndex = useMemo(() => indexErrors(schema, validation.errors), [schema, validation.errors]);
 
-  const cmsDirty = hasAgency && savedSnapshot.cms !== null && cmsSnapshotOf(answers) !== savedSnapshot.cms;
-  const agencyDirty = hasAgency && savedSnapshot.agency !== null && agencySnapshotOf(answers) !== savedSnapshot.agency;
-  const markCmsSaved = (values) => setSavedSnapshot((current) => ({ ...current, cms: cmsSnapshotOf(values) }));
+  const isDirty = hasAgency && savedSnapshot !== null && snapshotOf(answers) !== savedSnapshot;
 
   const handleSave = methods.handleSubmit(async (values) => {
     try {
       await saveToServer(values);
-      markCmsSaved(values);
-      toast.success(hasAgency ? "CMS data saved." : "OASIS form saved.");
+      markSaved(values);
+      toast.success("OASIS form saved.");
     } catch (err) {
       toast.error(err.message || "Save failed — please retry.");
     }
   });
 
-  const handleSaveAgency = async () => {
-    const values = methods.getValues();
-    try {
-      await saveAgencyToServer(values[AGENCY_KEY]);
-      setSavedSnapshot((current) => ({ ...current, agency: agencySnapshotOf(values) }));
-      toast.success("Non-CMS data saved.");
-    } catch (err) {
-      toast.error(err.message || "Non-CMS save failed — please retry.");
-    }
-  };
-
   const handleBack = () => {
-    if ((cmsDirty || agencyDirty) && !window.confirm("You have unsaved changes. Leave without saving?")) return;
+    if (isDirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
     navigate(-1);
   };
 
@@ -162,7 +150,7 @@ function OasisFormShell({ schema }) {
     if (!patientId) throw new Error("Patient id is required before sending.");
     const values = methods.getValues();
     await saveToServer(values, { patientDetails, reviewerEmail: email });
-    markCmsSaved(values);
+    markSaved(values);
   };
 
   const downloadBlob = (blob, filename) => {
@@ -223,7 +211,7 @@ function OasisFormShell({ schema }) {
       const imported = hasAgency ? { ...parsed, [AGENCY_KEY]: methods.getValues(AGENCY_KEY) } : parsed;
       methods.reset(imported);
       await saveToServer(imported);
-      markCmsSaved(imported);
+      markSaved(imported);
       toast.success("Data imported successfully.");
     } catch (err) {
       toast.error(
@@ -259,8 +247,8 @@ function OasisFormShell({ schema }) {
     methods.reset(cleared);
     dismissValidation();
     try {
-      await clearOnServer();
-      markCmsSaved(cleared);
+      await clearOnServer(hasAgency ? cleared[AGENCY_KEY] : null);
+      markSaved(cleared);
       toast.success(hasAgency ? "CMS data cleared." : "Cleared.");
     } catch (err) {
       toast.error(err.message || "Clear failed on the server.");
@@ -298,14 +286,11 @@ function OasisFormShell({ schema }) {
             {patientName ? `${patientName} · ` : ""}
             {schema.formKey}
           </p>
-          {(status !== "idle" || (hasAgency && agencyStatus !== "idle")) && (
-            <p className="flex flex-wrap gap-x-2 text-[11px] leading-tight">
-              {status === "saving" && <span className="text-gray-400">{hasAgency ? "CMS saving…" : "Saving…"}</span>}
-              {status === "saved" && <span className="text-emerald-600">{hasAgency ? "CMS saved" : "Saved"}</span>}
-              {status === "error" && <span className="text-red-600">{hasAgency ? "CMS save failed" : "Save failed"}</span>}
-              {hasAgency && agencyStatus === "saving" && <span className="text-gray-400">Non-CMS saving…</span>}
-              {hasAgency && agencyStatus === "saved" && <span className="text-blue-600">Non-CMS saved</span>}
-              {hasAgency && agencyStatus === "error" && <span className="text-red-600">Non-CMS save failed</span>}
+          {status !== "idle" && (
+            <p className="text-[11px] leading-tight">
+              {status === "saving" && <span className="text-gray-400">Saving…</span>}
+              {status === "saved" && <span className="text-emerald-600">Saved</span>}
+              {status === "error" && <span className="text-red-600">Save failed</span>}
             </p>
           )}
         </div>
@@ -351,20 +336,9 @@ function OasisFormShell({ schema }) {
             disabled={status === "saving"}
             className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
           >
-            {hasAgency ? "Save CMS" : "Save"}
-            {cmsDirty && <UnsavedDot />}
+            {hasAgency ? "Save All" : "Save"}
+            {isDirty && <UnsavedDot />}
           </button>
-          {hasAgency && (
-            <button
-              type="button"
-              onClick={handleSaveAgency}
-              disabled={agencyStatus === "saving"}
-              className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
-            >
-              Save Non-CMS
-              {agencyDirty && <UnsavedDot />}
-            </button>
-          )}
           <input
             ref={fileInputRef}
             type="file"

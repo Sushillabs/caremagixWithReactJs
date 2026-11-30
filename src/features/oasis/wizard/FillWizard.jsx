@@ -6,6 +6,7 @@ import OtpVerify from "./OtpVerify";
 import PrefillDemographics from "./PrefillDemographics";
 import { getOasisForm, saveOasisForm } from "../api/oasisApi";
 import { OASIS_FORM_OPTIONS } from "./wizardOptions";
+import { AGENCY_KEY } from "../agency/agencySections";
 
 export default function FillWizard({ onClose }) {
   const navigate = useNavigate();
@@ -41,7 +42,9 @@ export default function FillWizard({ onClose }) {
         patient_name: patient.patient_name,
         form_name: formOption.formKey,
       });
-      hasSavedForm = Object.values(data?.mapped_data || {}).some((v) => v !== "" && v != null);
+      hasSavedForm = Object.entries(data?.mapped_data || {}).some(
+        ([key, v]) => key !== AGENCY_KEY && v !== "" && v != null
+      );
       const pd = data?.patient_details || {};
       setWizardState({
         patient_id: patient.patient_id,

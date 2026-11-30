@@ -36,18 +36,20 @@ description: Use when adding or changing OASIS forms (SOC, ROC, FU, DC, DAH, TRN
 - Choice values are lowercase snake_case codes, never display text: options are `[value, label]` pairs (`YES_NO`, `YES_NO_NA` → `"yes" | "no" | "na"`; `"good"`, `"see_visit_documentation"`). Same as yesNo rows.
 - Exact dates use `date: true` (native date picker, saved as `"YYYY-MM-DD"`). Exception: Neuro history `Date(s)` stays free text — nurses write "2019", "03/2021" or several dates.
 - If a paper-form page also holds a CMS item (e.g. M1400 on the Respiratory page), keep it in the CMS tab and add a section `hint` pointing to it.
-- Save is separate: "Save Non-CMS" → `POST /save_agency_assessment` with `{ patient_name, patient_id, form_name, agency_assessment }` (`saveAgencyToServer` in `engine/saveLoad.js`). `/save_oasis_json` ("Save CMS") must never carry agency data.
-- Load is shared: `/get_oasis_json` returns `agency_assessment`; applied in review mode only, fill mode starts blank (same as CMS).
-- No clear for non-CMS: on SOC the button reads "Clear CMS" and keeps agency values on screen; `/clear_oasis_json` must not touch agency data. Send for Review saves/sends CMS only.
-- Unsaved dots: `OasisFormPage` compares current CMS payload / agency object to snapshots taken at load and after each successful save. Forms without an agency section keep the old "Save" / "Clear All" labels and no dots.
-- Never put agency data in `raw_data`, `mapped_data`, CMS validation, skip marks, Export JSON, or the XML export.
+- One "Save All" button (SOC; other forms keep "Save"), same API: `saveToServer` (`engine/saveLoad.js`) adds `agency_assessment` as one nested key inside `mapped_data` / `raw_data` of `POST /save_oasis_json` when the schema has an agency section. Save, Send for Review and Import JSON all go through it. No separate agency API.
+- Load: `/get_oasis_json` → `mapped_data.agency_assessment`, applied in review mode only; fill mode starts blank (same as CMS).
+- BE XML and LanceDB only read keys from `xml_tags_*.json`, so the nested key is ignored. XML export still sends CMS-only `collectPayload`.
+- No clear for non-CMS: on SOC the button reads "Clear CMS". `/clear_oasis_json` empties the whole `oasis_soc`, so `clearOnServer(agency)` saves `{ agency_assessment }` back right after.
+- `FillWizard` "already saved?" check skips `agency_assessment`, so only CMS answers trigger the replace prompt.
+- Unsaved dot: one dot on Save, comparing CMS payload + agency object to a snapshot taken at load and after each save. Forms without an agency section show no dot.
+- Never put agency data in CMS validation, skip marks, Export JSON or the XML request.
 - All agency fields are optional. Totals (Braden, Fall Risk) are auto-calculated; Fall Risk scores are suggested from CMS answers but editable.
 - Review mode does not lock fields — same as CMS tabs.
 
 ## Adding a new agency section
 1. Add the section to `AGENCY_SECTIONS` in `agencySections.js` using existing block types (`yesNo`, `checks`, `inputs`, `notes`, `choice`, `choices`, `image`, `score`, `total`, `signature`); labels as on the paper form.
 2. Only if no block type fits: add a new type — its blank values in `blockLeaves()` / `sectionValues()`, its renderer in `AgencyAssessment.jsx` `Block`.
-3. Check save payload: data appears only under `agency_assessment`, and Clear All resets it.
+3. Check save payload: data appears only under `mapped_data.agency_assessment`, never as top-level CMS keys.
 
 ## Working rules
 - One phase per turn; ask before every commit.
