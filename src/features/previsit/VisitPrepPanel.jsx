@@ -15,7 +15,7 @@ import { visibleVisitPrep } from "./visibleVisitPrep";
 
 const STEPS = [
   { key: "brief", label: "Pre-Visit Brief", short: "Brief" },
-  { key: "visit", label: "Record Visit", short: "Visit" },
+  { key: "visit", label: "Visit Notes(Ambient)", short: "Visit" },
   { key: "exam", label: "Exam Plan", short: "Exam Plan" },
 ];
 
@@ -311,9 +311,7 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
                 <VersionPicker versions={examJob.versions} selectedRunId={examJob.selectedRunId} onSelect={selectVersion} />
                 {examJob.isOldVersion && <span className="text-amber-700">Old version · select the active one to edit</span>}
                 {examJob.edited && (
-                  <span className="text-gray-500">
-                    Edited by physician{examJob.editedAt && ` · ${formatWhen(examJob.editedAt)}`}
-                  </span>
+                  <span className="text-gray-500">Edited by physician{examJob.editedAt && ` · ${formatWhen(examJob.editedAt)}`}</span>
                 )}
                 {justSaved && <span className="text-emerald-700">Saved</span>}
               </div>
