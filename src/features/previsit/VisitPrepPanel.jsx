@@ -29,7 +29,7 @@ const formatWhen = (value) =>
 function VersionPicker({ versions, selectedRunId, onSelect }) {
   if (versions.length < 2) return null;
   return (
-    <label className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+    <label className="inline-flex max-w-full items-center gap-1.5 text-gray-600">
       Version
       <select
         value={selectedRunId || ""}
@@ -306,22 +306,19 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
             {examJob.error && <p className="text-sm text-red-600">{examJob.error}</p>}
             {examJob.isLoading && <p className="text-sm text-gray-400">Loading...</p>}
             {hasBrief && !examJob.isLoading && !examJob.plan && !examJob.isRunning && <p className="text-sm text-gray-500">No exam plan yet.</p>}
-            {!isEditing && (
-              <VersionPicker versions={examJob.versions} selectedRunId={examJob.selectedRunId} onSelect={selectVersion} />
-            )}
-            {examJob.isOldVersion && !isEditing && (
-              <p className="rounded-md bg-gray-100 px-2.5 py-1.5 text-xs text-gray-600">
-                Viewing old version v{examJob.version}. Select the active version to edit.
-              </p>
+            {!isEditing && examJob.plan && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <VersionPicker versions={examJob.versions} selectedRunId={examJob.selectedRunId} onSelect={selectVersion} />
+                {examJob.isOldVersion && <span className="text-amber-700">Old version · select the active one to edit</span>}
+                {examJob.edited && (
+                  <span className="text-gray-500">
+                    Edited by physician{examJob.editedAt && ` · ${formatWhen(examJob.editedAt)}`}
+                  </span>
+                )}
+                {justSaved && <span className="text-emerald-700">Saved</span>}
+              </div>
             )}
             {examJob.saveError && <p className="text-sm text-red-600">{examJob.saveError}</p>}
-            {justSaved && !isEditing && <p className="text-sm text-emerald-700">Exam plan saved.</p>}
-            {examJob.edited && !isEditing && (
-              <p className="text-xs text-gray-500">
-                Edited by physician
-                {examJob.editedAt && ` · ${formatWhen(examJob.editedAt)}`}
-              </p>
-            )}
             {isEditing && <ExamPlanEditor draft={draft} setDraft={setDraft} />}
             {!isEditing && examJob.plan && <ExamPlanView plan={examJob.plan} />}
           </>
