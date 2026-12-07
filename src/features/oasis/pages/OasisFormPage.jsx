@@ -16,7 +16,7 @@ import {
   normalizeLoadedValues,
 } from "../engine/payload";
 import { applySkipMarks } from "../engine/skipLogic";
-import { requestOasisXml, fetchOasisXmlBlob } from "../api/oasisApi";
+import { requestOasisXml, fetchOasisXmlBlob, downloadOasisPdf } from "../api/oasisApi";
 import { indexErrors, classifyApiError, errorFieldKeys } from "../engine/validation";
 import { ValidationProvider } from "../engine/ValidationContext";
 import ValidationErrorPanel from "../engine/ValidationErrorPanel";
@@ -63,6 +63,7 @@ function OasisFormShell({ schema }) {
   const [validation, setValidation] = useState({ errors: [], headline: "", topLevel: null });
   const [patientDetails, setPatientDetails] = useState(null);
   const [exportingXml, setExportingXml] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const hasAgency = schema.sections.some((section) => section.agency);
   const withAgency = (values, savedAgency) =>
@@ -202,6 +203,43 @@ function OasisFormShell({ schema }) {
     }
   };
 
+  const pdfErrorText = async (err) => {
+    const data = err?.response?.data;
+    if (data instanceof Blob) {
+      try {
+        const body = JSON.parse(await data.text());
+        return body.message || body.error || body.detail || `Request failed (${err.response.status})`;
+      } catch {
+        return `Request failed (${err.response.status})`;
+      }
+    }
+    return err?.message || "Unknown error";
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!patientId) return toast.error("Patient id is required to download PDF.");
+
+    setDownloadingPdf(true);
+    try {
+      const values = methods.getValues();
+      const cmsData = applySkipMarks(schema, collectPayload(schema, values));
+      const blob = await downloadOasisPdf({
+        patient_id: patientId,
+        patient_name: patientName,
+        form_name: schema.formKey,
+        mapped_data: hasAgency ? { ...cmsData, [AGENCY_KEY]: values[AGENCY_KEY] } : cmsData,
+      });
+      if (!blob?.type?.includes("pdf")) throw new Error("Server did not return a PDF.");
+      const name = (patientName || patientId).trim().replace(/\s+/g, "_");
+      downloadBlob(blob, `${schema.formKey}_${name}.pdf`);
+      toast.success("PDF downloaded.");
+    } catch (err) {
+      toast.error(`PDF download failed: ${await pdfErrorText(err)}`);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const handleImportFile = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -295,6 +333,15 @@ function OasisFormShell({ schema }) {
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+          >
+            <Download size={13} />
+            {downloadingPdf ? "Preparing…" : "Download PDF"}
+          </button>
           <button
             type="button"
             onClick={handleExportXml}
