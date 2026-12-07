@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Until the project starts cutting real releases (see `package.json` version),
 entries live under `[Unreleased]`.
 
+#### Added — OASIS: Download PDF for all forms
+
+"Download PDF" in the form header (SOC, ROC, FU, DC, DAH, TRN).
+`POST /v1/oasis/fields-pdf` with `download: true`; sends on-screen CMS
+answers (with skip marks) plus `agency_assessment` on SOC. Saves as
+`<form>_<patient>.pdf`; BE error text shown in a toast.
+
 #### Added — Visit Prep: Pre-Visit Brief + Exam Plan (physician)
 
 New "Visit Prep" panel on the patient page (`src/features/previsit/`), 3 steps:

@@ -11,7 +11,11 @@ export const listOasisPatients = () => http.get("/get_oasis_json", { withAuth: t
 
 export const clearOasisForm = (data) => http.post("/clear_oasis_json", data, { withAuth: true });
 
+
 export const requestOasisXml = (data) => http.post("/download_oasis_xml", data, { withAuth: true });
+
+export const downloadOasisPdf = (data) =>
+  http.post("/v1/oasis/fields-pdf", { ...data, download: true }, { withAuth: true, responseType: "blob" });
 
 // xml_url is absolute and sits outside the API base, so it bypasses the axios client.
 export async function fetchOasisXmlBlob(xmlUrl) {

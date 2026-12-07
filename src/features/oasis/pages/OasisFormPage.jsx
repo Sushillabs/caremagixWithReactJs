@@ -16,7 +16,7 @@ import {
   normalizeLoadedValues,
 } from "../engine/payload";
 import { applySkipMarks } from "../engine/skipLogic";
-import { requestOasisXml, fetchOasisXmlBlob } from "../api/oasisApi";
+import { requestOasisXml, fetchOasisXmlBlob, downloadOasisPdf } from "../api/oasisApi";
 import { indexErrors, classifyApiError, errorFieldKeys } from "../engine/validation";
 import { ValidationProvider } from "../engine/ValidationContext";
 import ValidationErrorPanel from "../engine/ValidationErrorPanel";
@@ -27,6 +27,8 @@ import dahSchema from "../schemas/dah.schema";
 import trnSchema from "../schemas/trn.schema";
 import dcSchema from "../schemas/dc.schema";
 import socSchema from "../schemas/soc.schema";
+import AgencyAssessment from "../agency/AgencyAssessment";
+import { AGENCY_KEY, agencyValues } from "../agency/agencySections";
 
 // Phase 1 Step 2: the real Form Shell, proven end-to-end on FU. formType -> schema
 // map is intentionally tiny right now (Phase 3/4 add SOC/ROC/DC/DAH/TRN here, nothing
@@ -34,6 +36,14 @@ import socSchema from "../schemas/soc.schema";
 // legacy used (?patient_id=&patient_name=&mode=fill|review) — Phase 2's wizard/landing
 // grid is what will actually construct that URL; this page doesn't care who does.
 const FORM_SCHEMAS = { FU: fuSchema, ROC: rocSchema, DAH: dahSchema, TRN: trnSchema, DC: dcSchema, SOC: socSchema };
+
+function UnsavedDot() {
+  return (
+    <span title="Unsaved changes" className="inline-block h-2 w-2 rounded-full bg-amber-300">
+      <span className="sr-only">Unsaved changes</span>
+    </span>
+  );
+}
 
 function OasisFormShell({ schema }) {
   const navigate = useNavigate();
@@ -53,6 +63,20 @@ function OasisFormShell({ schema }) {
   const [validation, setValidation] = useState({ errors: [], headline: "", topLevel: null });
   const [patientDetails, setPatientDetails] = useState(null);
   const [exportingXml, setExportingXml] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  const hasAgency = schema.sections.some((section) => section.agency);
+  const withAgency = (values, savedAgency) =>
+    hasAgency ? { ...values, [AGENCY_KEY]: agencyValues(savedAgency) } : values;
+
+  const [savedSnapshot, setSavedSnapshot] = useState(null);
+  const snapshotOf = (values) =>
+    JSON.stringify([collectPayload(schema, values), hasAgency ? values?.[AGENCY_KEY] ?? null : null]);
+  const resetAndMarkSaved = (values) => {
+    methods.reset(values);
+    setSavedSnapshot(snapshotOf(values));
+  };
+  const markSaved = (values) => setSavedSnapshot(snapshotOf(values));
 
   const { status, saveToServer, loadFromServer, clearOnServer } = useOasisSaveLoad({
     formKey: schema.formKey,
@@ -70,15 +94,15 @@ function OasisFormShell({ schema }) {
     let cancelled = false;
     setLoading(true);
     loadFromServer()
-      .then(({ values, patientDetails: details }) => {
+      .then(({ values, patientDetails: details, agency }) => {
         if (cancelled) return;
         const loaded = isReview && values ? normalizeLoadedValues(schema, values) : {};
-        methods.reset(applyDefaults(schema, { ...blankValues(schema), ...loaded }));
+        resetAndMarkSaved(withAgency(applyDefaults(schema, { ...blankValues(schema), ...loaded }), isReview ? agency : null));
         setPatientDetails(details);
       })
       .catch(() => {
         if (cancelled) return;
-        methods.reset(applyDefaults(schema, blankValues(schema)));
+        resetAndMarkSaved(withAgency(applyDefaults(schema, blankValues(schema)), null));
         toast.error("Could not load saved OASIS data — starting blank.");
       })
       .finally(() => {
@@ -105,19 +129,29 @@ function OasisFormShell({ schema }) {
   const activeSection = schema.sections.find((s) => s.id === activeSectionId) ?? schema.sections[0];
   const validationIndex = useMemo(() => indexErrors(schema, validation.errors), [schema, validation.errors]);
 
+  const isDirty = hasAgency && savedSnapshot !== null && snapshotOf(answers) !== savedSnapshot;
+
   const handleSave = methods.handleSubmit(async (values) => {
     try {
       await saveToServer(values);
+      markSaved(values);
       toast.success("OASIS form saved.");
     } catch (err) {
       toast.error(err.message || "Save failed — please retry.");
     }
   });
 
+  const handleBack = () => {
+    if (isDirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
+    navigate(-1);
+  };
+
   const handleSendForReview = async (email) => {
     if (!patientName) throw new Error("Patient name is required before sending.");
     if (!patientId) throw new Error("Patient id is required before sending.");
-    await saveToServer(methods.getValues(), { patientDetails, reviewerEmail: email });
+    const values = methods.getValues();
+    await saveToServer(values, { patientDetails, reviewerEmail: email });
+    markSaved(values);
   };
 
   const downloadBlob = (blob, filename) => {
@@ -169,14 +203,53 @@ function OasisFormShell({ schema }) {
     }
   };
 
+  const pdfErrorText = async (err) => {
+    const data = err?.response?.data;
+    if (data instanceof Blob) {
+      try {
+        const body = JSON.parse(await data.text());
+        return body.message || body.error || body.detail || `Request failed (${err.response.status})`;
+      } catch {
+        return `Request failed (${err.response.status})`;
+      }
+    }
+    return err?.message || "Unknown error";
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!patientId) return toast.error("Patient id is required to download PDF.");
+
+    setDownloadingPdf(true);
+    try {
+      const values = methods.getValues();
+      const cmsData = applySkipMarks(schema, collectPayload(schema, values));
+      const blob = await downloadOasisPdf({
+        patient_id: patientId,
+        patient_name: patientName,
+        form_name: schema.formKey,
+        mapped_data: hasAgency ? { ...cmsData, [AGENCY_KEY]: values[AGENCY_KEY] } : cmsData,
+      });
+      if (!blob?.type?.includes("pdf")) throw new Error("Server did not return a PDF.");
+      const name = (patientName || patientId).trim().replace(/\s+/g, "_");
+      downloadBlob(blob, `${schema.formKey}_${name}.pdf`);
+      toast.success("PDF downloaded.");
+    } catch (err) {
+      toast.error(`PDF download failed: ${await pdfErrorText(err)}`);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const handleImportFile = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     try {
-      const imported = normalizeLoadedValues(schema, JSON.parse(await file.text()));
+      const parsed = normalizeLoadedValues(schema, JSON.parse(await file.text()));
+      const imported = hasAgency ? { ...parsed, [AGENCY_KEY]: methods.getValues(AGENCY_KEY) } : parsed;
       methods.reset(imported);
       await saveToServer(imported);
+      markSaved(imported);
       toast.success("Data imported successfully.");
     } catch (err) {
       toast.error(
@@ -202,12 +275,19 @@ function OasisFormShell({ schema }) {
   };
 
   const handleClearAll = async () => {
-    if (!window.confirm("Are you sure you want to clear all data? This cannot be undone.")) return;
-    methods.reset(blankValues(schema));
+    const message = hasAgency
+      ? "Clear all CMS data for this form? Non-CMS data is not affected. This cannot be undone."
+      : "Are you sure you want to clear all data? This cannot be undone.";
+    if (!window.confirm(message)) return;
+    const cleared = hasAgency
+      ? { ...blankValues(schema), [AGENCY_KEY]: methods.getValues(AGENCY_KEY) }
+      : blankValues(schema);
+    methods.reset(cleared);
     dismissValidation();
     try {
-      await clearOnServer();
-      toast.success("Cleared.");
+      await clearOnServer(hasAgency ? cleared[AGENCY_KEY] : null);
+      markSaved(cleared);
+      toast.success(hasAgency ? "CMS data cleared." : "Cleared.");
     } catch (err) {
       toast.error(err.message || "Clear failed on the server.");
     }
@@ -223,35 +303,50 @@ function OasisFormShell({ schema }) {
 
   return (
     <div className="flex h-full flex-col rounded-lg border border-gray-200 bg-white">
-      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-gray-100 px-4 py-2">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={handleBack}
           className="flex shrink-0 items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
         >
           <ArrowLeft size={16} /> Back
         </button>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-800">{schema.title ?? schema.formKey}</p>
+        <div className="min-w-[10rem] flex-1">
+          <p className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-semibold text-gray-800">{schema.title ?? schema.formKey}</span>
+            {isReview && (
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                Review
+              </span>
+            )}
+          </p>
           <p className="truncate text-[11px] text-gray-400">
             {patientName ? `${patientName} · ` : ""}
             {schema.formKey}
           </p>
+          {status !== "idle" && (
+            <p className="text-[11px] leading-tight">
+              {status === "saving" && <span className="text-gray-400">Saving…</span>}
+              {status === "saved" && <span className="text-emerald-600">Saved</span>}
+              {status === "error" && <span className="text-red-600">Save failed</span>}
+            </p>
+          )}
         </div>
-        {isReview && (
-          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700">
-            Review
-          </span>
-        )}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {status === "saving" && <span className="text-xs text-gray-400">Saving…</span>}
-          {status === "saved" && <span className="text-xs text-emerald-600">Saved</span>}
-          {status === "error" && <span className="text-xs text-red-600">Save failed</span>}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+          >
+            <Download size={13} />
+            {downloadingPdf ? "Preparing…" : "Download PDF"}
+          </button>
           <button
             type="button"
             onClick={handleExportXml}
             disabled={exportingXml}
-            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
           >
             <Download size={13} />
             {exportingXml ? "Exporting…" : "Export XML"}
@@ -260,7 +355,7 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={handleExportJson}
-            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
           >
             <Download size={13} />
             Export JSON
@@ -268,7 +363,7 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
           >
             <Upload size={13} />
             Import JSON
@@ -276,19 +371,20 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={handleClearAll}
-            className="flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+            className="flex items-center gap-1.5 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
           >
             <Trash2 size={13} />
-            Clear All
+            {hasAgency ? "Clear CMS" : "Clear All"}
           </button>
 
           <button
             type="button"
             onClick={handleSave}
             disabled={status === "saving"}
-            className="rounded-md bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
           >
-            Save
+            {hasAgency ? "Save All" : "Save"}
+            {isDirty && <UnsavedDot />}
           </button>
           <input
             ref={fileInputRef}
@@ -304,7 +400,7 @@ function OasisFormShell({ schema }) {
         <div className="p-6 text-sm text-gray-500">Loading…</div>
       ) : (
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-gray-50">
-          <div className="sticky top-0 z-10 border-b border-gray-100 bg-white px-4 py-3">
+          <div className="sticky top-0 z-10 border-b border-gray-100 bg-white px-4 py-2">
             <SectionNavigator
               sections={schema.sections}
               activeSectionId={activeSection.id}
@@ -327,13 +423,17 @@ function OasisFormShell({ schema }) {
               <form onSubmit={(e) => e.preventDefault()}>
                 {schema.sections.map((section) => (
                   <div key={section.id} hidden={section.id !== activeSection.id} className="flex flex-col gap-3">
-                    {filterVisibleFields(section.items, answers).map((field) => (
-                      <OasisField
-                        key={`${field.itemCode ?? ""}:${field.fieldId ?? field.label ?? ""}`}
-                        field={field}
-                        onSend={handleSendForReview}
-                      />
-                    ))}
+                    {section.agency ? (
+                      <AgencyAssessment />
+                    ) : (
+                      filterVisibleFields(section.items, answers).map((field) => (
+                        <OasisField
+                          key={`${field.itemCode ?? ""}:${field.fieldId ?? field.label ?? ""}`}
+                          field={field}
+                          onSend={handleSendForReview}
+                        />
+                      ))
+                    )}
                   </div>
                 ))}
               </form>
