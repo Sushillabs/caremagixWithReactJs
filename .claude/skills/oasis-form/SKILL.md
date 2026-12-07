@@ -42,9 +42,20 @@ description: Use when adding or changing OASIS forms (SOC, ROC, FU, DC, DAH, TRN
 - No clear for non-CMS: on SOC the button reads "Clear CMS". `/clear_oasis_json` empties the whole `oasis_soc`, so `clearOnServer(agency)` saves `{ agency_assessment }` back right after.
 - `FillWizard` "already saved?" check skips `agency_assessment`, so only CMS answers trigger the replace prompt.
 - Unsaved dot: one dot on Save, comparing CMS payload + agency object to a snapshot taken at load and after each save. Forms without an agency section show no dot.
-- Never put agency data in CMS validation, skip marks, Export JSON or the XML request.
+- Never put agency data in CMS validation, skip marks, Export JSON or the XML request. Download PDF is the one export that includes it.
 - All agency fields are optional. Totals (Braden, Fall Risk) are auto-calculated; Fall Risk scores are suggested from CMS answers but editable.
 - Review mode does not lock fields — same as CMS tabs.
+
+## Download PDF (all 6 forms)
+- Header button "Download PDF" in `OasisFormPage.jsx` (`handleDownloadPdf`), first in the action row.
+- `downloadOasisPdf` in `oasisApi.js`: `POST /v1/oasis/fields-pdf` with token, `responseType: "blob"`.
+- Payload: `{ patient_id, patient_name, form_name: schema.formKey, mapped_data, download: true }`.
+  - `mapped_data` = values on screen (saved or not): `applySkipMarks(collectPayload(...))` like XML, plus `agency_assessment` when the schema has an agency section (blank structure if nothing filled).
+  - `download: true` → BE returns the PDF bytes, not JSON with `file_path` (that path is a public `/tmp` URL, so we don't use it).
+- File name is built by the FE (`<formKey>_<Patient_Name>.pdf`); the http client returns only the body, no headers.
+- Errors arrive as a Blob → `pdfErrorText` reads it for `message` / `error` / `detail`. A 200 that isn't `application/pdf` is treated as an error, so a JSON reply is never saved as `.pdf`.
+- No validation before download; partial forms print.
+- If the PDF opens in a tab, check the address bar: `file:///.../Downloads` = browser auto-open setting, not code.
 
 ## Adding a new agency section
 1. Add the section to `AGENCY_SECTIONS` in `agencySections.js` using existing block types (`yesNo`, `checks`, `inputs`, `notes`, `choice`, `choices`, `image`, `score`, `total`, `signature`); labels as on the paper form.
