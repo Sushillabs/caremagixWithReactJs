@@ -73,8 +73,6 @@ export const socSchema = {
       items: admin.coverNotices({
         title: "OASIS-E2 Start of Care (SOC) Assessment",
         pages: "1–23 of 23",
-        formNote:
-          "SOC Note: This Start of Care assessment is administered at the start of home health services. M0100 is always coded 01 (Start of care), TRANS_TYPE_CD = 1 (Add new record).",
       }),
     },
     {

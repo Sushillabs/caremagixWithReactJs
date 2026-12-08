@@ -123,14 +123,6 @@ export const fuSchema = {
             "According to the Paperwork Reduction Act of 1995, no persons are required to respond to a collection of information unless it displays a valid OMB control number. The valid OMB control number for this information collection is XXXX-XXXX. The time required to complete this information collection is estimated to be XX minutes per data element, including the time to review instructions, search existing data resources, gather the data needed, and complete and review the information collection.",
           ],
         },
-        {
-          itemCode: "CMS-DISCLAIMER",
-          widget: FIELD_WIDGETS.NOTICE,
-          variant: "warn",
-          lines: [
-            "CMS Disclaimer: Please do not send applications, claims, payments, medical records or any documents containing sensitive information to the PRA Reports Clearance Office.",
-          ],
-        },
       ],
     },
     {

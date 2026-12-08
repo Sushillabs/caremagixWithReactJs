@@ -29,8 +29,6 @@ export const trnSchema = {
       items: admin.coverNotices({
         title: "OASIS-E2 Transfer to an Inpatient Facility (TRN)",
         pages: "1–5 of 5",
-        formNote:
-          "TRN Note: This Transfer assessment is administered when a patient is transferred to an inpatient facility. M0100 defaults to 06 (transferred, not discharged); change to 07 if patient is discharged from agency. TRANS_TYPE_CD = 1.",
       }),
     },
     {
