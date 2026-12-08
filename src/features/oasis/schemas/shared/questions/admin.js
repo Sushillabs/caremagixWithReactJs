@@ -1,7 +1,7 @@
 import { FIELD_WIDGETS as W } from "../../../engine/schema";
 import { coded, checks, splitDate, pairedCheckbox, notice } from "./helpers";
 
-export const coverNotices = ({ title, pages, formNote }) => [
+export const coverNotices = ({ title, pages }) => [
   notice("COVER-HEADER", title, [
     "Outcome and Assessment Information Set · Version E2",
     "Effective: 04/01/2026",
@@ -11,15 +11,6 @@ export const coverNotices = ({ title, pages, formNote }) => [
   notice("PRA-NOTICE", "Paperwork Reduction Act Disclosure", [
     "According to the Paperwork Reduction Act of 1995, no persons are required to respond to a collection of information unless it displays a valid OMB control number. The valid OMB control number for this information collection is XXXX-XXXX. The time required to complete this information collection is estimated to be XX minutes per data element, including the time to review instructions, search existing data resources, gather the data needed, and complete and review the information collection.",
   ]),
-  notice(
-    "CMS-DISCLAIMER",
-    undefined,
-    [
-      "CMS Disclaimer: Please do not send applications, claims, payments, medical records or any documents containing sensitive information to the PRA Reports Clearance Office.",
-    ],
-    { variant: "warn" }
-  ),
-  ...(formNote ? [notice("FORM-NOTE", undefined, [formNote], { variant: "warn" })] : []),
 ];
 
 // keys in order A, B, C, D, E, X, Y.

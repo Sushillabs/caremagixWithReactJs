@@ -19,8 +19,6 @@ export const dahSchema = {
       items: admin.coverNotices({
         title: "OASIS-E2 Death at Home (DAH) Assessment",
         pages: "1–3 of 3",
-        formNote:
-          "DAH Note: This Death at Home assessment is administered when a patient dies at home. M0100 is automatically coded 08 (Death at home), TRANS_TYPE_CD = 1 (Add new record).",
       }),
     },
     {
