@@ -50,7 +50,7 @@ function IdleBody({ patientName, onStart }) {
   );
 }
 
-function RecordingHeader({ elapsedMs, isPaused, onPause, onResume, onStop }) {
+function RecordingHeader({ elapsedMs, isPaused, canClear, onPause, onResume, onClear, onStop }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-gray-100 bg-[#F0FDF4] px-3 py-2">
       <span className={`h-2 w-2 shrink-0 rounded-full bg-red-600 ${isPaused ? "" : "animate-pulse"}`} />
@@ -64,6 +64,16 @@ function RecordingHeader({ elapsedMs, isPaused, onPause, onResume, onStop }) {
       >
         {isPaused ? <Play size={11} /> : <Pause size={11} />}
         {isPaused ? "Resume" : "Pause"}
+      </button>
+      <button
+        type="button"
+        onClick={onClear}
+        disabled={!canClear}
+        title="Clear the transcript and record again"
+        className="flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <RotateCcw size={11} />
+        Clear
       </button>
       <button
         type="button"
@@ -149,6 +159,7 @@ function ReviewBody({ session, fields, setFields }) {
 export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
   const session = usePhysicianAmbientSession();
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [clearCount, setClearCount] = useState(0);
   const [fields, setFields] = useState({ chief_complaint: "", subjective: "", objective: "", assessment: "", plan: "" });
   const { setAssistantHidden } = useOutletContext() || {};
 
@@ -176,10 +187,17 @@ export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
     const timer = setInterval(() => setElapsedMs(Date.now() - startedAt), 500);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.phase, session.voice.isPaused]);
+  }, [session.phase, session.voice.isPaused, clearCount]);
 
   const handleDiscardReview = () => {
     if (window.confirm("Discard this visit note without saving?")) session.reset();
+  };
+
+  const handleClearTranscript = () => {
+    if (!window.confirm("Clear the transcript and start over? What was said so far will be removed.")) return;
+    session.clearTranscript();
+    setElapsedMs(0);
+    setClearCount((n) => n + 1);
   };
 
   return (
@@ -199,12 +217,14 @@ export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
           <RecordingHeader
             elapsedMs={elapsedMs}
             isPaused={session.voice.isPaused}
+            canClear={!!(session.completedTranscript || session.interimText)}
             onPause={session.pause}
             onResume={session.resume}
+            onClear={handleClearTranscript}
             onStop={session.stopAndGenerate}
           />
           {session.error && <p className="px-3 pt-2 text-xs text-red-600">{session.error}</p>}
-          <RecordingBody completedTranscript={session.completedTranscript} interimText={session.voice.transcript} />
+          <RecordingBody completedTranscript={session.completedTranscript} interimText={session.interimText} />
         </>
       )}
 

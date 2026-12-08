@@ -49,6 +49,7 @@ export default function usePhysicianAmbientSession() {
   const [error, setError] = useState(null);
   const [errorStatus, setErrorStatus] = useState(null);
   const [saveResult, setSaveResult] = useState(null);
+  const [hiddenInterim, setHiddenInterim] = useState(null);
 
   // Authoritative accumulator read by stopAndGenerate — a ref so the value used
   // to build the outgoing transcript is never a stale render's closure, while
@@ -78,6 +79,7 @@ export default function usePhysicianAmbientSession() {
     setError(null);
     utterancesRef.current = [];
     setUtterances([]);
+    setHiddenInterim(null);
     try {
       const session = await physicianAmbientStart({
         patient_name: patientData?.patient_name,
@@ -122,15 +124,31 @@ export default function usePhysicianAmbientSession() {
     return Promise.resolve(voice.resumeListening()).catch((err) => setError(err?.message || "Could not resume recording"));
   }, [voice]);
 
+  const clearTranscript = useCallback(() => {
+    voice.drainPendingTranscript();
+    setHiddenInterim(voice.transcript || null);
+    utterancesRef.current = [];
+    setUtterances([]);
+    setError(null);
+  }, [voice]);
+
   const stopAndGenerate = useCallback(async () => {
     if (voice.isActive) {
       if (!voice.isPaused) pushUtterance(voice.drainPendingTranscript());
       voice.stop();
     }
-    setPhase("generating");
-    setError(null);
 
     const transcript = utterancesRef.current.join(" ").replace(/\s+/g, " ").trim();
+    if (!transcript) {
+      activePatientNameRef.current = null;
+      setSessionId(null);
+      setPhase("idle");
+      setError("Nothing was recorded, so no note was created.");
+      return;
+    }
+
+    setPhase("generating");
+    setError(null);
     try {
       const session = await physicianAmbientStop({ session_id: sessionId, transcript });
       setSoap(session.soap || {});
@@ -173,6 +191,7 @@ export default function usePhysicianAmbientSession() {
     utterancesRef.current = [];
     activePatientNameRef.current = null;
     setUtterances([]);
+    setHiddenInterim(null);
     setSessionId(null);
     setSoap(null);
     setNoteText("");
@@ -190,6 +209,8 @@ export default function usePhysicianAmbientSession() {
     patientName: patientData?.patient_name || "",
     voice,
     completedTranscript: utterances.join(" "),
+    // drainPendingTranscript doesn't reset voice.transcript, so hide the stale text until Deepgram sends new words
+    interimText: voice.transcript && voice.transcript !== hiddenInterim ? voice.transcript : "",
     soap,
     transcriptPreview,
     error,
@@ -199,6 +220,7 @@ export default function usePhysicianAmbientSession() {
     pause,
     resume,
     stopAndGenerate,
+    clearTranscript,
     saveNote,
     reset,
     abort,
