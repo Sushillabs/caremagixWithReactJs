@@ -866,6 +866,12 @@ export const AGENCY_SECTIONS = [
   },
 
   {
+    id: "medications",
+    label: "Medications",
+    blocks: [{ type: "medTable" }],
+  },
+
+  {
     id: "signature",
     label: "Staff Signature",
     hint: "Sign once for the whole SOC assessment. Date and time fill in when you sign.",
@@ -919,6 +925,9 @@ function sectionValues(section, saved) {
   for (const block of section.blocks) {
     if (block.type === "yesNo") {
       for (const row of block.rows) values[row.key] = { ...blankYesNoRow(row), ...saved?.[row.key] };
+    } else if (block.type === "medTable") {
+      const rows = Array.isArray(saved?.rows) ? saved.rows : [];
+      values.rows = rows.length ? rows.map((med) => ({ name: med?.name ?? "", dosage: med?.dosage ?? "" })) : [{ name: "", dosage: "" }];
     } else {
       for (const leaf of blockLeaves(block)) values[leaf.key] = saved?.[leaf.key] ?? leaf.blank;
     }
@@ -935,6 +944,8 @@ export function agencyProgress(values) {
     section.blocks.flatMap((block) =>
       block.type === "yesNo"
         ? block.rows.map((row) => values?.[section.id]?.[row.key]?.answer)
+        : block.type === "medTable"
+        ? [values?.[section.id]?.rows?.some((med) => med?.name?.trim())]
         : blockLeaves(block)
             .filter((leaf) => leaf.counts)
             .map((leaf) => values?.[section.id]?.[leaf.key])

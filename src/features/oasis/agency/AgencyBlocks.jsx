@@ -1,4 +1,5 @@
-import { Controller, useFormContext } from "react-hook-form";
+import { Controller, useFieldArray, useFormContext } from "react-hook-form";
+import { Plus, X } from "lucide-react";
 
 const inputCls =
   "w-full min-w-0 rounded-md border border-gray-300 px-2 py-1.5 text-xs text-gray-700 focus:border-emerald-500 focus:outline-none";
@@ -72,6 +73,62 @@ export function InputsBlock({ base, block }) {
           />
         </label>
       ))}
+    </div>
+  );
+}
+
+export function MedTableBlock({ base }) {
+  const { control, register, setValue } = useFormContext();
+  const { fields, append, remove } = useFieldArray({ control, name: `${base}.rows` });
+
+  const removeRow = (index) => {
+    if (fields.length > 1) remove(index);
+    else setValue(`${base}.rows.0`, { name: "", dosage: "" }, { shouldDirty: true });
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="hidden grid-cols-[3fr_2fr_2rem] gap-2 text-[11px] font-medium text-gray-600 sm:grid">
+        <span>Medication name &amp; strength</span>
+        <span>Dosage</span>
+      </div>
+      {fields.map((field, index) => (
+        <div
+          key={field.id}
+          className="grid grid-cols-[1fr_2rem] gap-x-2 gap-y-1.5 border-b border-gray-100 pb-2 sm:grid-cols-[3fr_2fr_2rem] sm:border-0 sm:pb-0"
+        >
+          <input
+            {...register(`${base}.rows.${index}.name`)}
+            aria-label={`Medication ${index + 1} name and strength`}
+            placeholder="Medication name & strength"
+            maxLength={100}
+            className={inputCls + " col-start-1 row-start-1"}
+          />
+          <input
+            {...register(`${base}.rows.${index}.dosage`)}
+            aria-label={`Medication ${index + 1} dosage`}
+            placeholder="Dosage"
+            maxLength={60}
+            className={inputCls + " col-start-1 row-start-2 sm:col-start-2 sm:row-start-1"}
+          />
+          <button
+            type="button"
+            onClick={() => removeRow(index)}
+            aria-label={`Remove medication ${index + 1}`}
+            className="col-start-2 row-start-1 flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-red-50 hover:text-red-600 sm:col-start-3"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => append({ name: "", dosage: "" })}
+        className="flex w-fit items-center gap-1 rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+      >
+        <Plus size={13} />
+        Add medication
+      </button>
     </div>
   );
 }

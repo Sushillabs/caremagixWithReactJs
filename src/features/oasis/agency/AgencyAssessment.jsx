@@ -3,7 +3,7 @@ import { useWatch } from "react-hook-form";
 import { ChevronDown } from "lucide-react";
 import { AGENCY_KEY, AGENCY_SECTIONS } from "./agencySections";
 import YesNoDateRows from "./YesNoDateRows";
-import { BlockTitle, ChecksBlock, ChoiceBlock, ChoicesBlock, ImageBlock, InputsBlock, NotesBlock } from "./AgencyBlocks";
+import { BlockTitle, ChecksBlock, ChoiceBlock, ChoicesBlock, ImageBlock, InputsBlock, MedTableBlock, NotesBlock } from "./AgencyBlocks";
 import { ScoreRows, TotalBlock } from "./ScoreBlocks";
 import SignatureBlock from "./SignatureBlock";
 
@@ -18,6 +18,7 @@ function Block({ base, block }) {
   if (block.type === "score") return <ScoreRows base={base} rows={block.rows} />;
   if (block.type === "total") return <TotalBlock base={base} block={block} />;
   if (block.type === "signature") return <SignatureBlock base={base} />;
+  if (block.type === "medTable") return <MedTableBlock base={base} />;
   return null;
 }
 
