@@ -44,7 +44,8 @@ import PhysicianAmbientAiPanel from "./PhysicianAmbientAiPanel";
 import VisitPrepPanel from "../previsit/VisitPrepPanel";
 import TherapyProgressNotePanel from "./TherapyProgressNotePanel";
 import SendMessageModal from "./SendMessageModal";
-import Cms485Modal from "../cms485/Cms485Modal";
+// import Cms485Modal from "../cms485/Cms485Modal";
+import Cms485FormModal from "../cms485/Cms485FormModal";
 import PatientActionsMobile from "./PatientActionsMobile";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import useDeletePatientDocument from "../../hooks/useDeletePatientDocument";
@@ -774,8 +775,18 @@ export default function PatientDetails() {
       {showTransitionCareModal && <TransitionCarePlanModal patientName={patient?.name} onClose={() => setShowTransitionCareModal(false)} />}
       {showEditTemplateModal && <EditTemplate onClose={() => setShowEditTemplateModal(false)} />}
       {showSendMessageModal && <SendMessageModal onClose={() => setShowSendMessageModal(false)} />}
-      {showCms485Modal && (
+      {/* {showCms485Modal && (
         <Cms485Modal
+          patient={{
+            patient_name: singleData?.patient_name,
+            patient_type: singleData?.patient_type,
+            dates: "Consolidated Med Summary",
+          }}
+          onClose={() => setShowCms485Modal(false)}
+        />
+      )} */}
+      {showCms485Modal && (
+        <Cms485FormModal
           patient={{
             patient_name: singleData?.patient_name,
             patient_type: singleData?.patient_type,
