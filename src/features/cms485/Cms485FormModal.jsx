@@ -33,13 +33,48 @@ function setIn(obj, path, value) {
   return copy;
 }
 
+const MDY_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+const pad2 = (n) => String(n).padStart(2, "0");
+const validDay = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+
+function toPickerDate(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const mdy = MDY_DATE.exec(raw);
+  if (mdy && validDay(+mdy[1], +mdy[2])) return `${mdy[3]}-${pad2(mdy[1])}-${pad2(mdy[2])}`;
+  const iso = ISO_DATE.exec(raw);
+  if (iso && validDay(+iso[2], +iso[3])) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  return null;
+}
+
+// Saves back in the format BE sent; empty dates default to MM/DD/YYYY.
+function fromPickerDate(picked, original) {
+  if (!picked) return "";
+  if (ISO_DATE.test(String(original ?? "").trim())) return picked;
+  const [y, m, d] = picked.split("-");
+  return `${m}/${d}/${y}`;
+}
+
 function TextInput({ type, label, value, onChange }) {
   if (type === "text") {
     return <textarea rows={2} aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={inputClass} />;
   }
+  const pickerDate = type === "date" ? toPickerDate(value) : null;
+  if (pickerDate !== null) {
+    return (
+      <input
+        type="date"
+        aria-label={label}
+        value={pickerDate}
+        onChange={(e) => onChange(fromPickerDate(e.target.value, value))}
+        className={inputClass}
+      />
+    );
+  }
   return (
     <input
-      type={type === "date" ? "date" : "text"}
+      type="text"
       aria-label={label}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}

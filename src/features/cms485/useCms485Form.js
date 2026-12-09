@@ -138,9 +138,7 @@ export default function useCms485Form({ patient_name, patient_type, dates }) {
       }
     } catch (err) {
       tab?.close();
-      const fallback =
-        err?.response?.status === 404 ? "Save the form first, then download." : "Could not create the PDF. Please try again.";
-      toast.error(errorText(err, fallback), { id: "cms485-pdf" });
+      toast.error(errorText(err, "Could not create the PDF. Please try again."), { id: "cms485-pdf" });
     } finally {
       setPdfLoading(false);
     }
