@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useSelector } from "react-redux";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getChatHistory } from "../../api/hospitalApi";
 import ReactMarkdown from "react-markdown";
@@ -38,6 +38,14 @@ const SOURCE_LABELS = {
   "CPT-Codes": "CPT Codes",
 };
 
+function docTitle(dates) {
+  if (!dates) return "";
+  const match = /\(([^)]+)\)\s*$/.exec(dates);
+  if (!match) return dates;
+  const text = match[1].trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function formatChatTime(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -61,7 +69,7 @@ export default function ConversationCard() {
   const conversation = useSelector((state) => state.askQ?.value) || [];
   const singleData = useSelector((state) => state.patientsingledata?.value);
   const patientType = singleData?.patient?.type;
-  const sourceLabel = SOURCE_LABELS[singleData?.patient_type] || singleData?.patient_type || "Discharged Plan";
+  const sourceLabel = docTitle(singleData?.dates) || SOURCE_LABELS[singleData?.patient_type] || singleData?.patient_type || "Discharged Plan";
   const role = useSelector((state) => state.auth?.value?.role) || "caregiver";
   const isMedication = mode === "medication";
   // Medication has no summary table for any role — drop that tab entirely.
@@ -78,6 +86,11 @@ export default function ConversationCard() {
   useEffect(() => {
     if (isMedication && activeTab === "summary") setActiveTab("conversation");
   }, [isMedication, activeTab]);
+  const { setAssistantHidden } = useOutletContext() || {};
+  useEffect(() => {
+    setAssistantHidden?.(activeTab === "summary");
+    return () => setAssistantHidden?.(false);
+  }, [activeTab, setAssistantHidden]);
   const latestExchange = conversation.slice(-2);
 
   // EHR sources are scoped by collection, everything else by document label —

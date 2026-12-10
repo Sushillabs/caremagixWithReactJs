@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { Navigate, Outlet, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, Outlet, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
   AudioLines,
   CalendarPlus,
@@ -167,6 +167,7 @@ function DropdownButton({ label, items, onItemClick, onItemDelete, open, onToggl
 export default function PatientDetails() {
   const { askQuestion } = useAskQuestion();
   const navigate = useNavigate();
+  const shellContext = useOutletContext();
   const dispatch = useDispatch();
   const [showCallModal, setShowCallModal] = useState(false);
   const [showUnregisterModal, setShowUnregisterModal] = useState(false);
@@ -765,7 +766,7 @@ export default function PatientDetails() {
       ) : activePanel === "createProgress" ? (
         <TherapyProgressNotePanel patientName={patient?.name} />
       ) : (
-        <Outlet key={homeKey} />
+        <Outlet key={homeKey} context={shellContext} />
       )}
 
       {showCallModal && <RegisterCallModal onClose={() => setShowCallModal(false)} />}
