@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X, Download, Plus, Trash2, Loader2, Save, RefreshCw, ExternalLink } from "lucide-react";
 import useCms485Form from "./useCms485Form";
+import Cms485SignaturePad from "./Cms485SignaturePad";
 
 const TABS = [
   { key: "patient", label: "Patient", sections: ["header"] },
@@ -22,7 +23,8 @@ const inputClass =
   "w-full min-w-0 rounded-md border border-gray-200 px-2 py-1 text-sm text-gray-800 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const isLeaf = (f) => ["string", "date", "text", "boolean"].includes(f?.type);
+const isLeaf = (f) => ["string", "date", "text", "boolean", "signature"].includes(f?.type);
+const isWide = (f) => f?.type === "text" || f?.type === "signature";
 const fieldsOf = (item) => Object.entries(isObj(item?.fields) ? item.fields : {}).filter(([, f]) => isObj(f));
 
 function setIn(obj, path, value) {
@@ -56,6 +58,24 @@ function fromPickerDate(picked, original) {
   return `${m}/${d}/${y}`;
 }
 
+const getIn = (obj, path) => path.reduce((acc, key) => acc?.[key], obj);
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+function fillSignedDate(prev, next, path, value) {
+  if (!value || path[path.length - 1] !== "value") return next;
+  const itemPath = path.slice(0, -1);
+  const item = getIn(prev, itemPath);
+  if (item?.type !== "signature" || !item.date_key) return next;
+  const datePath = [...itemPath.slice(0, -1), item.date_key];
+  const dateItem = getIn(next, datePath);
+  if (!isObj(dateItem) || String(dateItem.value ?? "").trim()) return next;
+  return setIn(next, [...datePath, "value"], fromPickerDate(todayIso(), dateItem.value));
+}
+
 function TextInput({ type, label, value, onChange }) {
   if (type === "text") {
     return <textarea rows={2} aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={inputClass} />;
@@ -84,6 +104,14 @@ function TextInput({ type, label, value, onChange }) {
 }
 
 function LeafField({ field, value, onChange }) {
+  if (field.type === "signature") {
+    return (
+      <div className="min-w-0">
+        <p className="mb-0.5 text-xs text-gray-500">{field.header}</p>
+        <Cms485SignaturePad label={field.header} value={value} onChange={onChange} />
+      </div>
+    );
+  }
   if (field.type === "boolean") {
     return (
       <label className="flex items-start gap-2 pt-1 text-sm text-gray-700">
@@ -122,7 +150,7 @@ function ArrayRows({ item, onChange }) {
               }`}
             >
               {cols.map(([key, col]) => (
-                <div key={key} className={`min-w-0 ${col.type === "text" ? "col-span-full" : ""}`}>
+                <div key={key} className={`min-w-0 ${isWide(col) ? "col-span-full" : ""}`}>
                   <LeafField field={col} value={cells[key]} onChange={(v) => onChange(["value", i, key], v)} />
                 </div>
               ))}
@@ -154,7 +182,7 @@ const isSmall = (item) => {
   if (["string", "date", "boolean"].includes(item.type)) return true;
   if (item.type !== "object") return false;
   const fields = fieldsOf(item);
-  return fields.length <= 2 && fields.every(([, f]) => isLeaf(f) && f.type !== "text");
+  return fields.length <= 2 && fields.every(([, f]) => isLeaf(f) && !isWide(f));
 };
 
 function groupItems(entries) {
@@ -177,6 +205,15 @@ function FormItem({ item, onChange, nested = false }) {
       <div className="rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600">
         <p className="font-medium text-gray-700">{item.header}</p>
         {item.text && <p className="mt-0.5">{item.text}</p>}
+      </div>
+    );
+  }
+
+  if (item.type === "signature") {
+    return (
+      <div className={box}>
+        <p className={title}>{item.header}</p>
+        <Cms485SignaturePad label={item.header} value={item.value} onChange={(v) => onChange(["value"], v)} />
       </div>
     );
   }
@@ -219,7 +256,7 @@ function FormItem({ item, onChange, nested = false }) {
         >
           {fieldsOf(item).map(([key, f]) =>
             isLeaf(f) ? (
-              <div key={key} className={`min-w-0 ${f.type === "text" ? "col-span-full" : ""}`}>
+              <div key={key} className={`min-w-0 ${isWide(f) ? "col-span-full" : ""}`}>
                 <LeafField field={f} value={f.value} onChange={(v) => onChange(["fields", key, "value"], v)} />
               </div>
             ) : (
@@ -288,7 +325,7 @@ export default function Cms485FormModal({ patient, onClose }) {
     fillAgain();
   };
 
-  const update = (path, value) => updateForm((prev) => setIn(prev, path, value));
+  const update = (path, value) => updateForm((prev) => fillSignedDate(prev, setIn(prev, path, value), path, value));
 
   const otherSections = Object.keys(form || {}).filter(
     (key) => !META_KEYS.includes(key) && !TAB_SECTIONS.includes(key) && isObj(form[key])
