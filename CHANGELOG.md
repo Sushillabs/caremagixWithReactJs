@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Until the project starts cutting real releases (see `package.json` version),
 entries live under `[Unreleased]`.
 
+#### Added — OASIS: Prefill from chart (all forms)
+
+Fill mode prefills automatically; review mode has "Fill from chart" with a
+confirm popup. `GET /v1/oasis/prefill` + poll `prefill/status/{job_id}` every
+2 s; form locked with a progress banner while running. Fills only
+`extracted_keys` from `mapped_data`; user saves. Unsaved dot and the Back
+"Leave without saving" popup now on all forms.
+
+#### Added — OASIS: Medications table in SOC Additional Fields
+
+"Medications" card with Medication name & strength + Dosage rows, Add / remove
+row; saved as `agency_assessment.medications.rows` via Save All.
+
+#### Changed — OASIS: removed CMS Disclaimer and form notes from the Cover tab
+
 #### Added — OASIS: Download PDF for all forms
 
 "Download PDF" in the form header (SOC, ROC, FU, DC, DAH, TRN).

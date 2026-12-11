@@ -14,6 +14,11 @@ export const clearOasisForm = (data) => http.post("/clear_oasis_json", data, { w
 
 export const requestOasisXml = (data) => http.post("/download_oasis_xml", data, { withAuth: true });
 
+export const startOasisPrefill = (params) => http.get("/v1/oasis/prefill", { params, withAuth: true });
+
+export const getOasisPrefillStatus = (jobId) =>
+  http.get(`/v1/oasis/prefill/status/${encodeURIComponent(jobId)}`, { withAuth: true });
+
 export const downloadOasisPdf = (data) =>
   http.post("/v1/oasis/fields-pdf", { ...data, download: true }, { withAuth: true, responseType: "blob" });
 

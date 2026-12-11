@@ -108,6 +108,15 @@ export function blankValues(schema) {
   return Object.fromEntries(schemaLeaves(schema).map((leaf) => [leaf.id, leaf.kind === "checkbox" ? false : ""]));
 }
 
+export function applyPrefill(schema, currentValues, mappedData, extractedKeys) {
+  const formKeys = new Set(schemaLeaves(schema).map((leaf) => leaf.id));
+  const filled = {};
+  for (const key of extractedKeys ?? []) {
+    if (formKeys.has(key) && mappedData && key in mappedData) filled[key] = mappedData[key] ?? "";
+  }
+  return { ...currentValues, ...normalizeLoadedValues(schema, filled) };
+}
+
 export function applyDefaults(schema, values) {
   const withDefaults = { ...values };
   for (const section of schema?.sections ?? []) {

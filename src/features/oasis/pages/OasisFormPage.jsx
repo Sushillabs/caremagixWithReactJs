@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import { ArrowLeft, Download, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Download, FileInput, Trash2, Upload, X } from "lucide-react";
 import OasisField from "../engine/fields";
 import SectionNavigator from "../engine/SectionNavigator";
 import { filterVisibleFields } from "../engine/skipLogic";
 import { useOasisSaveLoad } from "../engine/saveLoad";
+import usePrefillJob from "../engine/usePrefillJob";
 import {
   applyDefaults,
+  applyPrefill,
   blankValues,
   buildExportData,
   exportFileName,
@@ -45,6 +47,63 @@ function UnsavedDot() {
   );
 }
 
+function ConfirmPopup({ icon, title, message, note, cancelLabel = "Cancel", confirmLabel, danger = false, onCancel, onConfirm }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="oasis-confirm-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-[calc(100%-32px)] max-w-[380px] rounded-2xl bg-white shadow-lg"
+      >
+        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+          <h2 id="oasis-confirm-title" className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+            {icon}
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-gray-100 md:h-7 md:w-7"
+          >
+            <X size={16} className="text-gray-500" />
+          </button>
+        </div>
+        <div className="space-y-3 p-4">
+          <p className="text-sm text-gray-700">{message}</p>
+          {note && (
+            <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              {note}
+            </p>
+          )}
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="min-h-11 flex-1 rounded-md border border-gray-200 px-2 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 md:min-h-0"
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              className={
+                "min-h-11 flex-1 rounded-md px-2 py-2 text-sm font-medium text-white md:min-h-0 " +
+                (danger ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700")
+              }
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OasisFormShell({ schema }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -77,6 +136,33 @@ function OasisFormShell({ schema }) {
     setSavedSnapshot(snapshotOf(values));
   };
   const markSaved = (values) => setSavedSnapshot(snapshotOf(values));
+
+  const prefill = usePrefillJob({ formKey: schema.formKey, patientId });
+  const busy = prefill.running;
+  const autoPrefillStarted = useRef(false);
+
+  const runPrefill = async () => {
+    const result = await prefill.run();
+    if (!result) return;
+    if (result.status !== "COMPLETED") {
+      toast.error(result.message || "Prefill failed.");
+      return;
+    }
+    if (!result.mapped_data || !result.extracted_keys?.length) {
+      toast(result.message || "The chart had no values for this form.");
+      return;
+    }
+    methods.reset(applyPrefill(schema, methods.getValues(), result.mapped_data, result.extracted_keys));
+    dismissValidation();
+    toast.success("Filled from chart. Check and save.");
+  };
+
+  const [showFillConfirm, setShowFillConfirm] = useState(false);
+
+  const confirmFillFromChart = () => {
+    setShowFillConfirm(false);
+    runPrefill();
+  };
 
   const { status, saveToServer, loadFromServer, clearOnServer } = useOasisSaveLoad({
     formKey: schema.formKey,
@@ -115,6 +201,13 @@ function OasisFormShell({ schema }) {
   }, [patientId, schema.formKey, isReview]);
 
   useEffect(() => {
+    if (loading || isReview || !patientId || autoPrefillStarted.current) return;
+    autoPrefillStarted.current = true;
+    runPrefill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, isReview, patientId]);
+
+  useEffect(() => {
     const subscription = methods.watch((_, { name }) => {
       if (!name) return;
       setValidation((current) => {
@@ -129,7 +222,7 @@ function OasisFormShell({ schema }) {
   const activeSection = schema.sections.find((s) => s.id === activeSectionId) ?? schema.sections[0];
   const validationIndex = useMemo(() => indexErrors(schema, validation.errors), [schema, validation.errors]);
 
-  const isDirty = hasAgency && savedSnapshot !== null && snapshotOf(answers) !== savedSnapshot;
+  const isDirty = savedSnapshot !== null && snapshotOf(answers) !== savedSnapshot;
 
   const handleSave = methods.handleSubmit(async (values) => {
     try {
@@ -141,9 +234,11 @@ function OasisFormShell({ schema }) {
     }
   });
 
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+
   const handleBack = () => {
-    if (isDirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
-    navigate(-1);
+    if (isDirty) setShowLeaveConfirm(true);
+    else navigate(-1);
   };
 
   const handleSendForReview = async (email) => {
@@ -303,6 +398,29 @@ function OasisFormShell({ schema }) {
 
   return (
     <div className="flex h-full flex-col rounded-lg border border-gray-200 bg-white">
+      {showFillConfirm && (
+        <ConfirmPopup
+          icon={<FileInput size={16} className="text-emerald-600" />}
+          title="Fill from chart"
+          message="Fields found in the chart will replace the answers on screen. Other answers stay as they are."
+          note={isDirty ? "You have unsaved changes. Any of them in those fields will be replaced too." : null}
+          confirmLabel="Fill from chart"
+          onCancel={() => setShowFillConfirm(false)}
+          onConfirm={confirmFillFromChart}
+        />
+      )}
+      {showLeaveConfirm && (
+        <ConfirmPopup
+          icon={<AlertTriangle size={16} className="text-amber-500" />}
+          title="Unsaved changes"
+          message="You have unsaved changes on this form. Leave without saving?"
+          cancelLabel="Stay"
+          confirmLabel="Leave without saving"
+          danger
+          onCancel={() => setShowLeaveConfirm(false)}
+          onConfirm={() => navigate(-1)}
+        />
+      )}
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-gray-100 px-4 py-2">
         <button
           type="button"
@@ -333,10 +451,21 @@ function OasisFormShell({ schema }) {
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          {isReview && (
+            <button
+              type="button"
+              onClick={() => setShowFillConfirm(true)}
+              disabled={busy}
+              className="flex items-center gap-1.5 rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
+            >
+              <FileInput size={13} />
+              {busy ? "Filling…" : "Fill from chart"}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={downloadingPdf}
+            disabled={busy || downloadingPdf}
             className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
           >
             <Download size={13} />
@@ -345,7 +474,7 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={handleExportXml}
-            disabled={exportingXml}
+            disabled={busy || exportingXml}
             className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
           >
             <Download size={13} />
@@ -355,7 +484,8 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={handleExportJson}
-            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+            disabled={busy}
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
           >
             <Download size={13} />
             Export JSON
@@ -363,7 +493,8 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+            disabled={busy}
+            className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
           >
             <Upload size={13} />
             Import JSON
@@ -371,7 +502,8 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={handleClearAll}
-            className="flex items-center gap-1.5 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+            disabled={busy}
+            className="flex items-center gap-1.5 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40"
           >
             <Trash2 size={13} />
             {hasAgency ? "Clear CMS" : "Clear All"}
@@ -380,7 +512,7 @@ function OasisFormShell({ schema }) {
           <button
             type="button"
             onClick={handleSave}
-            disabled={status === "saving"}
+            disabled={busy || status === "saving"}
             className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
           >
             {hasAgency ? "Save All" : "Save"}
@@ -418,9 +550,18 @@ function OasisFormShell({ schema }) {
             onDismiss={dismissValidation}
             onJump={jumpToField}
           />
+          {busy && (
+            <div role="status" className="mb-3 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+              <span className="min-w-0">
+                Filling from chart… {prefill.percentage}%{prefill.message ? ` – ${prefill.message}` : ""}
+              </span>
+            </div>
+          )}
           <FormProvider {...methods}>
             <ValidationProvider value={validationIndex}>
               <form onSubmit={(e) => e.preventDefault()}>
+                <fieldset disabled={busy} className={"min-w-0 " + (busy ? "pointer-events-none opacity-60" : "")}>
                 {schema.sections.map((section) => (
                   <div key={section.id} hidden={section.id !== activeSection.id} className="flex flex-col gap-3">
                     {section.agency ? (
@@ -436,6 +577,7 @@ function OasisFormShell({ schema }) {
                     )}
                   </div>
                 ))}
+                </fieldset>
               </form>
             </ValidationProvider>
           </FormProvider>
