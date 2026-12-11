@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { Navigate, Outlet, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, Outlet, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
   AudioLines,
   CalendarPlus,
@@ -44,7 +44,8 @@ import PhysicianAmbientAiPanel from "./PhysicianAmbientAiPanel";
 import VisitPrepPanel from "../previsit/VisitPrepPanel";
 import TherapyProgressNotePanel from "./TherapyProgressNotePanel";
 import SendMessageModal from "./SendMessageModal";
-import Cms485Modal from "../cms485/Cms485Modal";
+// import Cms485Modal from "../cms485/Cms485Modal";
+import Cms485FormModal from "../cms485/Cms485FormModal";
 import PatientActionsMobile from "./PatientActionsMobile";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import useDeletePatientDocument from "../../hooks/useDeletePatientDocument";
@@ -166,6 +167,7 @@ function DropdownButton({ label, items, onItemClick, onItemDelete, open, onToggl
 export default function PatientDetails() {
   const { askQuestion } = useAskQuestion();
   const navigate = useNavigate();
+  const shellContext = useOutletContext();
   const dispatch = useDispatch();
   const [showCallModal, setShowCallModal] = useState(false);
   const [showUnregisterModal, setShowUnregisterModal] = useState(false);
@@ -764,7 +766,7 @@ export default function PatientDetails() {
       ) : activePanel === "createProgress" ? (
         <TherapyProgressNotePanel patientName={patient?.name} />
       ) : (
-        <Outlet key={homeKey} />
+        <Outlet key={homeKey} context={shellContext} />
       )}
 
       {showCallModal && <RegisterCallModal onClose={() => setShowCallModal(false)} />}
@@ -774,8 +776,18 @@ export default function PatientDetails() {
       {showTransitionCareModal && <TransitionCarePlanModal patientName={patient?.name} onClose={() => setShowTransitionCareModal(false)} />}
       {showEditTemplateModal && <EditTemplate onClose={() => setShowEditTemplateModal(false)} />}
       {showSendMessageModal && <SendMessageModal onClose={() => setShowSendMessageModal(false)} />}
-      {showCms485Modal && (
+      {/* {showCms485Modal && (
         <Cms485Modal
+          patient={{
+            patient_name: singleData?.patient_name,
+            patient_type: singleData?.patient_type,
+            dates: "Consolidated Med Summary",
+          }}
+          onClose={() => setShowCms485Modal(false)}
+        />
+      )} */}
+      {showCms485Modal && (
+        <Cms485FormModal
           patient={{
             patient_name: singleData?.patient_name,
             patient_type: singleData?.patient_type,
