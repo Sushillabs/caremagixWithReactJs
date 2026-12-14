@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 import { Plus, X } from "lucide-react";
+import { searchMedications } from "../api/medicationSearch";
 
 const inputCls =
   "w-full min-w-0 rounded-md border border-gray-300 px-2 py-1.5 text-xs text-gray-700 focus:border-emerald-500 focus:outline-none";
@@ -77,6 +79,127 @@ export function InputsBlock({ base, block }) {
   );
 }
 
+function MedNameField({ base, index }) {
+  const { register, setValue } = useFormContext();
+  const nameField = register(`${base}.name`);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState([]);
+  const [status, setStatus] = useState("idle");
+  const [active, setActive] = useState(-1);
+
+  useEffect(() => {
+    if (query.trim().length < 3) {
+      setResults([]);
+      setStatus("idle");
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setStatus("loading");
+      try {
+        const found = await searchMedications(query, controller.signal);
+        setResults(found);
+        setActive(-1);
+        setStatus("done");
+      } catch (err) {
+        if (err.name !== "AbortError") setStatus("error");
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const pick = (medication) => {
+    setValue(`${base}.name`, medication.name, { shouldDirty: true });
+    setValue(`${base}.dosage`, medication.dosage, { shouldDirty: true });
+    setQuery("");
+    setOpen(false);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === "Escape") {
+      setOpen(false);
+      return;
+    }
+    if (!open || !results.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => (i + 1) % results.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      pick(results[active]);
+    }
+  };
+
+  const showList = open && query.trim().length >= 3 && status !== "idle";
+
+  return (
+    <div className="relative col-start-1 row-start-1 min-w-0">
+      <input
+        {...nameField}
+        onChange={(e) => {
+          nameField.onChange(e);
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onBlur={(e) => {
+          nameField.onBlur(e);
+          setOpen(false);
+        }}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-expanded={showList}
+        aria-autocomplete="list"
+        aria-label={`Medication ${index + 1} name and strength`}
+        placeholder="Type to search medication"
+        autoComplete="off"
+        maxLength={100}
+        className={inputCls}
+      />
+      {showList && (
+        <ul
+          role="listbox"
+          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 text-xs shadow-lg"
+        >
+          {status === "loading" && <li className="px-3 py-2 text-gray-500">Searching…</li>}
+          {status === "error" && <li className="px-3 py-2 text-red-600">Could not search. Type the name yourself.</li>}
+          {status === "done" && !results.length && (
+            <li className="px-3 py-2 text-gray-500">No match. Keep typing your own.</li>
+          )}
+          {status === "done" &&
+            results.map((medication, i) => (
+              <li
+                key={`${medication.name}|${medication.dosage}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(medication);
+                }}
+                className={
+                  "flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 " +
+                  (i === active ? "bg-emerald-50" : "hover:bg-gray-50")
+                }
+              >
+                <span className="min-w-0 text-gray-800">{medication.name}</span>
+                <span className="shrink-0 text-gray-500">{medication.dosage}</span>
+              </li>
+            ))}
+          {status === "done" && results.length > 0 && (
+            <li className="border-t border-gray-100 px-3 pt-1.5 pb-1 text-[10px] text-gray-400">Source: openFDA</li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function MedTableBlock({ base }) {
   const { control, register, setValue } = useFormContext();
   const { fields, append, remove } = useFieldArray({ control, name: `${base}.rows` });
@@ -97,13 +220,7 @@ export function MedTableBlock({ base }) {
           key={field.id}
           className="grid grid-cols-[1fr_2rem] gap-x-2 gap-y-1.5 border-b border-gray-100 pb-2 sm:grid-cols-[3fr_2fr_2rem] sm:border-0 sm:pb-0"
         >
-          <input
-            {...register(`${base}.rows.${index}.name`)}
-            aria-label={`Medication ${index + 1} name and strength`}
-            placeholder="Medication name & strength"
-            maxLength={100}
-            className={inputCls + " col-start-1 row-start-1"}
-          />
+          <MedNameField base={`${base}.rows.${index}`} index={index} />
           <input
             {...register(`${base}.rows.${index}.dosage`)}
             aria-label={`Medication ${index + 1} dosage`}
