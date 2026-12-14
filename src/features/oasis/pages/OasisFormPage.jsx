@@ -30,7 +30,7 @@ import trnSchema from "../schemas/trn.schema";
 import dcSchema from "../schemas/dc.schema";
 import socSchema from "../schemas/soc.schema";
 import AgencyAssessment from "../agency/AgencyAssessment";
-import { AGENCY_KEY, agencyValues } from "../agency/agencySections";
+import { AGENCY_KEY, agencyValues, agencyWithTitles } from "../agency/agencySections";
 
 // Phase 1 Step 2: the real Form Shell, proven end-to-end on FU. formType -> schema
 // map is intentionally tiny right now (Phase 3/4 add SOC/ROC/DC/DAH/TRN here, nothing
@@ -322,7 +322,7 @@ function OasisFormShell({ schema }) {
         patient_id: patientId,
         patient_name: patientName,
         form_name: schema.formKey,
-        mapped_data: hasAgency ? { ...cmsData, [AGENCY_KEY]: values[AGENCY_KEY] } : cmsData,
+        mapped_data: hasAgency ? { ...cmsData, [AGENCY_KEY]: agencyWithTitles(values[AGENCY_KEY]) } : cmsData,
       });
       if (!blob?.type?.includes("pdf")) throw new Error("Server did not return a PDF.");
       const name = (patientName || patientId).trim().replace(/\s+/g, "_");

@@ -935,6 +935,32 @@ function sectionValues(section, saved) {
   return values;
 }
 
+function blockKeys(block) {
+  if (block.type === "yesNo") return block.rows.map((row) => row.key);
+  if (block.type === "medTable") return ["rows"];
+  return blockLeaves(block).map((leaf) => leaf.key);
+}
+
+export function agencyWithTitles(values) {
+  return Object.fromEntries(
+    AGENCY_SECTIONS.map((section) => {
+      const headers = {};
+      let pendingTitle = "";
+      for (const block of section.blocks) {
+        const firstKey = blockKeys(block)[0];
+        const title = block.title || pendingTitle;
+        if (!firstKey) {
+          pendingTitle = title;
+          continue;
+        }
+        if (title) headers[firstKey] = title;
+        pendingTitle = "";
+      }
+      return [section.id, { section_title: section.label, headers, ...values?.[section.id] }];
+    })
+  );
+}
+
 export function agencyValues(saved) {
   return Object.fromEntries(AGENCY_SECTIONS.map((section) => [section.id, sectionValues(section, saved?.[section.id])]));
 }

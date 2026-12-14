@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveOasisForm, getOasisForm, clearOasisForm } from "../api/oasisApi";
 import { buildSavePayload } from "./payload";
-import { AGENCY_KEY } from "../agency/agencySections";
+import { AGENCY_KEY, agencyWithTitles } from "../agency/agencySections";
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
@@ -63,7 +63,7 @@ export function useOasisSaveLoad({ formKey, patientId, patientName, schema }) {
       }
       setStatus("saving");
       const cmsPayload = buildSavePayload(schema, values);
-      const payload = hasAgency ? { ...cmsPayload, [AGENCY_KEY]: values[AGENCY_KEY] } : cmsPayload;
+      const payload = hasAgency ? { ...cmsPayload, [AGENCY_KEY]: agencyWithTitles(values[AGENCY_KEY]) } : cmsPayload;
       try {
         await saveOasisForm({
           patient_name: patientName,
@@ -101,7 +101,7 @@ export function useOasisSaveLoad({ formKey, patientId, patientName, schema }) {
       await clearOasisForm({ patient_id: patientId, patient_name: patientName, form_name: formKey });
       if (!hasAgency || !agency) return;
       // The BE clear empties the whole form column, so put the non-CMS data back.
-      const agencyOnly = { [AGENCY_KEY]: agency };
+      const agencyOnly = { [AGENCY_KEY]: agencyWithTitles(agency) };
       await saveOasisForm({
         patient_name: patientName,
         patient_id: patientId,
