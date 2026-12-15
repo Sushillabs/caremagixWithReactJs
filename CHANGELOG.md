@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Until the project starts cutting real releases (see `package.json` version),
 entries live under `[Unreleased]`.
 
+#### Added — Patient Details: Referral (hospitalization risk)
+
+"Referral" header button (caregiver, physician) opens the latest Referral
+document via `POST /v1/hospitalization_risk`. Same card and tabs: header
+"Referral" + "N of 8 risk factors" badge, summary with Yes / No / Not
+documented chips, the 8 fixed questions. Home brings back the old data.
+Disabled when the patient has no Referral document.
+
 #### Added — OASIS: Prefill from chart (all forms)
 
 Fill mode prefills automatically; review mode has "Fill from chart" with a

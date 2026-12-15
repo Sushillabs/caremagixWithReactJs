@@ -9,7 +9,7 @@ import { Download } from "lucide-react";
 import { Spinner } from "../../components/Spiner";
 import ChatLoader from "../../components/ChatLoader";
 import useAskQuestion from "../../hooks/useAskQuestion";
-import { markdownTableComponents } from "../../utils/markdownComponents";
+import { markdownTableComponents, riskSummaryComponents } from "../../utils/markdownComponents";
 import DocReferenceModal from "./DocReferenceModal";
 
 const TABS = [
@@ -65,11 +65,14 @@ export default function ConversationCard() {
     // Clear it so Back to this history entry doesn't re-force the tab.
     navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
   }, [location.key]);
-  const { data: chatData, loading: chatLoading, error: chatError, isAskPending: askPending, mode } = useSelector((state) => state.askQ) || {};
+  const { data: chatData, loading: chatLoading, error: chatError, isAskPending: askPending, mode, referral } = useSelector((state) => state.askQ) || {};
+  const isReferral = mode === "referral";
   const conversation = useSelector((state) => state.askQ?.value) || [];
   const singleData = useSelector((state) => state.patientsingledata?.value);
   const patientType = singleData?.patient?.type;
-  const sourceLabel = docTitle(singleData?.dates) || SOURCE_LABELS[singleData?.patient_type] || singleData?.patient_type || "Discharged Plan";
+  const sourceLabel = isReferral
+    ? "Referral"
+    : docTitle(singleData?.dates) || SOURCE_LABELS[singleData?.patient_type] || singleData?.patient_type || "Discharged Plan";
   const role = useSelector((state) => state.auth?.value?.role) || "caregiver";
   const isMedication = mode === "medication";
   // Medication has no summary table for any role — drop that tab entirely.
@@ -156,9 +159,19 @@ export default function ConversationCard() {
     );
   };
 
-  const summaryTable = !isMedication && typeof chatData?.[0] === "string" ? chatData[0].trim() : "";
+  const summaryTable = isReferral
+    ? referral?.summary?.trim() || ""
+    : !isMedication && typeof chatData?.[0] === "string" ? chatData[0].trim() : "";
   // index 0 is the summary table, the last item is the MMTA question (not shown here), everything between is the default question list
-  const rawDefaultQuestions = !isMedication && chatData?.length > 2 ? chatData.slice(1, -1) : [];
+  const rawDefaultQuestions = isReferral
+    ? referral?.questions || []
+    : !isMedication && chatData?.length > 2 ? chatData.slice(1, -1) : [];
+  const emptySummaryText = isReferral
+    ? referral?.error || (referral && !referral.chartFound ? "No chart data found." : "No summary available yet.")
+    : "No summary available yet.";
+  const riskBadge = isReferral && referral && !referral.error
+    ? referral.chartFound ? `${referral.riskCount} of ${referral.riskTotal} risk factors` : "Risk: Not available"
+    : "";
   const hiddenKeywords = HIDDEN_QUESTION_KEYWORDS_BY_ROLE[role] || [];
   const defaultQuestions = hiddenKeywords.length
     ? rawDefaultQuestions.filter((q) => !hiddenKeywords.some((kw) => q.toLowerCase().includes(kw)))
@@ -167,8 +180,11 @@ export default function ConversationCard() {
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-gray-200 bg-white">
       <div className="shrink-0 text-xs flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-gray-100 p-2 pb-0 bg-[#F0FDF4] compact:gap-y-0 compact:pt-1 md:gap-2 md:pb-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-xs font-bold text-gray-800">{isMedication ? "Medication" : sourceLabel}</h3>
+          {riskBadge && (
+            <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">{riskBadge}</span>
+          )}
           {latestAnswerId && (
             <button
               type="button"
@@ -210,13 +226,13 @@ export default function ConversationCard() {
           <p className="mt-3 text-sm text-red-600">Error: {chatError}</p>
         ) : activeTab === "summary" ? (
           summaryTable ? (
-            <div className="mt-3 overflow-x-auto px-2">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTableComponents}>
+            <div className={isReferral ? "mx-2 mt-3 max-w-3xl rounded-lg border border-gray-100 bg-white p-3" : "mt-3 overflow-x-auto px-2"}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={isReferral ? riskSummaryComponents : markdownTableComponents}>
                 {summaryTable}
               </ReactMarkdown>
             </div>
           ) : (
-            <p className="mt-3 px-2 text-sm text-gray-400">No summary available yet.</p>
+            <p className={`mt-3 px-2 text-sm ${referral?.error && isReferral ? "text-red-600" : "text-gray-400"}`}>{emptySummaryText}</p>
           )
         ) : activeTab === "history" ? (
           historyLoading ? (

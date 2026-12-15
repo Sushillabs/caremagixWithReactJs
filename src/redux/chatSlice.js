@@ -1,5 +1,30 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { getPatientChat } from '../api/hospitalApi';
+import { getPatientChat, getHospitalizationRisk } from '../api/hospitalApi';
+
+const toReferral = (res) => ({
+  summary: res?.summary || '',
+  questions: Object.values(res?.questions || {}),
+  riskCount: res?.risk_count ?? 0,
+  riskTotal: res?.question_count || Object.keys(res?.questions || {}).length,
+  chartFound: res?.chart_found !== false,
+});
+
+export const fetchReferralRisk = createAsyncThunk(
+  'chat/fetchReferralRisk',
+  async (payload, thunkAPI) => {
+    try {
+      return await getHospitalizationRisk(payload);
+    } catch (error) {
+      const status = error.response?.status;
+      return thunkAPI.rejectWithValue({
+        message: status === 400
+          ? 'Patient not found. Please select a patient again.'
+          : 'Could not load summary. Please try again.',
+        questions: error.response?.data?.questions,
+      });
+    }
+  }
+);
 
 export const fetchPatientChat = createAsyncThunk(
   'chat/fetchPatientChat',
@@ -25,6 +50,7 @@ const chatSlice = createSlice({
     chatId: 0,
     initialData: null,
     initialPayload: null,
+    referral: null,
   },
     reducers: {
         addQconversation: (state, action) => {
@@ -54,6 +80,9 @@ const chatSlice = createSlice({
             state.chatId += 1;
             state.isAskPending = false;
             state.mode = 'discharge';
+            state.referral = null;
+            state.loading = false;
+            state.error = null;
         }
     },
   extraReducers: (builder) => {
@@ -62,6 +91,7 @@ const chatSlice = createSlice({
         state.loading = true;
         state.error = null;
         state.mode = 'discharge';
+        state.referral = null;
       })
       .addCase(fetchPatientChat.fulfilled, (state, action) => {
         state.loading = false;
@@ -71,6 +101,25 @@ const chatSlice = createSlice({
       .addCase(fetchPatientChat.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
+      })
+      .addCase(fetchReferralRisk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.mode = 'referral';
+        state.referral = null;
+      })
+      .addCase(fetchReferralRisk.fulfilled, (state, action) => {
+        if (state.mode !== 'referral') return;
+        state.loading = false;
+        state.referral = toReferral(action.payload);
+      })
+      .addCase(fetchReferralRisk.rejected, (state, action) => {
+        if (state.mode !== 'referral') return;
+        state.loading = false;
+        state.referral = {
+          ...toReferral({ questions: action.payload?.questions, chart_found: false }),
+          error: action.payload?.message || 'Could not load summary. Please try again.',
+        };
       });
   },
 });

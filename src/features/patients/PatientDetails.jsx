@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { Navigate, Outlet, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
+  Activity,
   AudioLines,
   CalendarPlus,
   ChevronDown,
@@ -26,7 +27,7 @@ import {
 } from "lucide-react";
 import useAskQuestion from "../../hooks/useAskQuestion";
 import { addDischargePatientDate } from "../../redux/PatientSingleDateSlice";
-import { clearChat, fetchPatientChat, setMode, restoreInitialChat } from "../../redux/chatSlice";
+import { clearChat, fetchPatientChat, fetchReferralRisk, setMode, restoreInitialChat } from "../../redux/chatSlice";
 import { clearNotes, fetchDischargePlan } from "../../redux/notesSlice";
 import RegisterCallModal from "./RegisterCallModal";
 import UnregisterCallModal from "./UnregisterCallModal";
@@ -268,6 +269,7 @@ export default function PatientDetails() {
   const canAmbientVisitNotes = useCan("ambientVisitNotes");
   const canCms485 = useCan("cms485");
   const canVisitPrep = useCan("visitPrep");
+  const canReferralRisk = useCan("referralRisk");
   const [showCms485Modal, setShowCms485Modal] = useState(false);
 
   if (!patient) return <Navigate to="/app/dashboard" replace />;
@@ -364,6 +366,33 @@ export default function PatientDetails() {
     navigate("care-plan");
   };
 
+  const latestReferralDoc = (patient?.raw?.data || [])
+    .filter((d) => d?.patient_type?.toLowerCase() === "referral" && d?.dates)
+    .sort((a, b) => b.dates.localeCompare(a.dates))[0];
+
+  const handleReferral = () => {
+    if (!latestReferralDoc) return;
+    const payload = {
+      ...singleData,
+      patient_type: latestReferralDoc.patient_type,
+      dates: latestReferralDoc.dates,
+      patient_date: latestReferralDoc.dates,
+    };
+    setActivePanel(null);
+    dispatch(clearChat());
+    dispatch(addDischargePatientDate(payload));
+    dispatch(
+      fetchReferralRisk({
+        patient_name: payload.patient_name,
+        patient_type: payload.patient_type,
+        patient_date: payload.patient_date,
+        dates: payload.dates,
+        refresh: false,
+      })
+    );
+    navigate(".", { state: { tab: "summary" } });
+  };
+
   const handleDocumentClick = (item) => {
     let payload = null;
     if (type === "Uploaded") {
@@ -397,6 +426,15 @@ export default function PatientDetails() {
       onItemClick: handleDocumentClick,
       onItemDelete: canDeleteDocument && type === "Uploaded" ? setDeleteDocTarget : undefined,
       canDeleteItem: (item) => item !== CONSOLIDATED_DOC,
+    },
+    {
+      key: "referral",
+      label: "Referral",
+      icon: Activity,
+      group: "Documents",
+      show: canReferralRisk,
+      disabled: !latestReferralDoc,
+      onClick: handleReferral,
     },
     {
       key: "notes",
@@ -541,6 +579,18 @@ export default function PatientDetails() {
               onToggle={() => toggleDropdown(documentsLabel)}
               onClose={() => setOpenDropdown(null)}
             />
+          )}
+          {canReferralRisk && (
+            <span title={latestReferralDoc ? "Hospitalization risk from the latest Referral" : "No Referral document"}>
+              <button
+                type="button"
+                onClick={handleReferral}
+                disabled={!latestReferralDoc}
+                className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:pointer-events-none disabled:bg-gray-50 disabled:text-gray-300"
+              >
+                Referral
+              </button>
+            </span>
           )}
           {canNotes && (
             <DropdownButton

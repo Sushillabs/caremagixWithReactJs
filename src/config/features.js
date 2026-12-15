@@ -27,6 +27,7 @@ export const FEATURE_ROLES = {
   ambientVisitNotes: ["caregiver", "physician"],
   sendMessage: ["caregiver", "physician"],
   visitPrep: ["physician"],
+  referralRisk: ["caregiver", "physician"],
 };
 
 export const canUseFeature = (role, key) => (FEATURE_ROLES[key] || ALL_ROLES).includes(role);
