@@ -581,16 +581,14 @@ export default function PatientDetails() {
             />
           )}
           {canReferralRisk && (
-            <span title={latestReferralDoc ? "Hospitalization risk from the latest Referral" : "No Referral document"}>
-              <button
-                type="button"
-                onClick={handleReferral}
-                disabled={!latestReferralDoc}
-                className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:pointer-events-none disabled:bg-gray-50 disabled:text-gray-300"
-              >
-                Referral
-              </button>
-            </span>
+            <button
+              type="button"
+              onClick={handleReferral}
+              disabled={!latestReferralDoc}
+              className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:pointer-events-none disabled:bg-gray-50 disabled:text-gray-300"
+            >
+              Referral
+            </button>
           )}
           {canNotes && (
             <DropdownButton

@@ -274,6 +274,7 @@ export default function ConversationCard() {
                         type="button"
                         disabled={askPending}
                         onClick={() => askQuestion(q)}
+                        title={q.toLowerCase().includes("m1033") ? "OASIS risk factors and revenue realization" : undefined}
                         className="flex w-full items-start gap-2 rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-left text-emerald-700 active:bg-emerald-50 disabled:cursor-not-allowed disabled:text-gray-400 md:w-auto md:rounded-none md:border-0 md:bg-transparent md:p-0 md:hover:underline md:active:bg-transparent md:disabled:no-underline"
                       >
                         <span className="mt-1.5 hidden h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500 md:block" />
