@@ -19,9 +19,10 @@ description: Use when changing the Referral button in Patient Details (hospitali
 - Payload: `patient_name, patient_type, patient_date, dates, refresh: false`. No `patient_id` (FE `patient.id` is a random UUID per fetch) and no `user_id` (BE reads the token).
 - Referral must never write `askQ.data` or `askQ.initialData`. Home (`restoreInitialChat`) brings the old `/generate_questions` data back from them.
 - Clear `askQ.referral` wherever mode returns to `"discharge"`. Late API results are ignored when mode is no longer `"referral"`.
-- Badge = `risk_count` of `question_count`, not a fixed 8. `chart_found: false` → "Risk: Not available" (never show it as 0 / low).
+- Badge = `risk_count` of `factors.length` — not `question_count` (that counts questions and can be 12), not a fixed 8. `chart_found: false` → "Risk: Not available" (never show it as 0 / low).
 - Errors (400/500) still carry `questions` → keep showing the question buttons; error text goes in the Summary tab, not `askQ.error`.
-- Summary is markdown. Chips come from the bold status word: Yes = red, No = green, Not documented = grey.
+- Summary is free markdown from the model; its format changes (seen: 4-column table + plain factor lines). Render it full width with risk styles + `markdownTableComponents`; never depend on its wording. Chips appear only when BE bolds the status word.
+- Long term: ask BE for fixed JSON (`overview.*`, `factors[]`) and draw the layout from that.
 
 ## Later (agreed, not built)
 - High / Low label (needs BE `risk_level` or an agreed cutoff).

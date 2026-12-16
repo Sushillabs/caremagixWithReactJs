@@ -148,11 +148,18 @@ function OasisFormShell({ schema }) {
       toast.error(result.message || "Prefill failed.");
       return;
     }
-    if (!result.mapped_data || !result.extracted_keys?.length) {
+    const chartAgency = hasAgency ? result.mapped_data?.[AGENCY_KEY] : null;
+    if (!result.mapped_data || (!result.extracted_keys?.length && !chartAgency)) {
       toast(result.message || "The chart had no values for this form.");
       return;
     }
-    methods.reset(applyPrefill(schema, methods.getValues(), result.mapped_data, result.extracted_keys));
+    const filled = applyPrefill(schema, methods.getValues(), result.mapped_data, result.extracted_keys);
+    if (chartAgency) {
+      const newAgency = agencyValues(chartAgency);
+      newAgency.signature = methods.getValues(`${AGENCY_KEY}.signature`) ?? newAgency.signature;
+      filled[AGENCY_KEY] = newAgency;
+    }
+    methods.reset(filled);
     dismissValidation();
     toast.success("Filled from chart. Check and save.");
   };

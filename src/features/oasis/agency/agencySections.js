@@ -920,16 +920,39 @@ function blockLeaves(block) {
   return [];
 }
 
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const asText = (value) => (value === null || value === undefined || isObject(value) ? "" : String(value));
+const asCheck = (value) => value === true || ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
+
 function sectionValues(section, saved) {
   const values = {};
+  const data = isObject(saved) ? saved : {};
   for (const block of section.blocks) {
     if (block.type === "yesNo") {
-      for (const row of block.rows) values[row.key] = { ...blankYesNoRow(row), ...saved?.[row.key] };
+      for (const row of block.rows) {
+        const savedRow = isObject(data[row.key]) ? data[row.key] : {};
+        const answer = asText(savedRow.answer).toLowerCase();
+        const rowValues = { ...blankYesNoRow(row) };
+        rowValues.answer = answer === "yes" || answer === "no" ? answer : "";
+        rowValues.date = asText(savedRow.date);
+        if (row.specify) rowValues.specify = asText(savedRow.specify);
+        if (row.sides) {
+          rowValues.left = asCheck(savedRow.left);
+          rowValues.right = asCheck(savedRow.right);
+        }
+        values[row.key] = rowValues;
+      }
     } else if (block.type === "medTable") {
-      const rows = Array.isArray(saved?.rows) ? saved.rows : [];
-      values.rows = rows.length ? rows.map((med) => ({ name: med?.name ?? "", dosage: med?.dosage ?? "" })) : [{ name: "", dosage: "" }];
+      const rows = Array.isArray(data.rows) ? data.rows.filter(isObject) : [];
+      values.rows = rows.length
+        ? rows.map((med) => ({ name: asText(med.name), dosage: asText(med.dosage) }))
+        : [{ name: "", dosage: "" }];
     } else {
-      for (const leaf of blockLeaves(block)) values[leaf.key] = saved?.[leaf.key] ?? leaf.blank;
+      for (const leaf of blockLeaves(block)) {
+        const value = data[leaf.key];
+        if (value === undefined || value === null) values[leaf.key] = leaf.blank;
+        else values[leaf.key] = leaf.blank === false ? asCheck(value) : asText(value);
+      }
     }
   }
   return values;

@@ -5,7 +5,7 @@ const toReferral = (res) => ({
   summary: res?.summary || '',
   questions: Object.values(res?.questions || {}),
   riskCount: res?.risk_count ?? 0,
-  riskTotal: res?.question_count || Object.keys(res?.questions || {}).length,
+  riskTotal: res?.factors?.length || 0,
   chartFound: res?.chart_found !== false,
 });
 

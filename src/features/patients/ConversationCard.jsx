@@ -169,9 +169,12 @@ export default function ConversationCard() {
   const emptySummaryText = isReferral
     ? referral?.error || (referral && !referral.chartFound ? "No chart data found." : "No summary available yet.")
     : "No summary available yet.";
-  const riskBadge = isReferral && referral && !referral.error
-    ? referral.chartFound ? `${referral.riskCount} of ${referral.riskTotal} risk factors` : "Risk: Not available"
-    : "";
+  let riskBadge = "";
+  if (isReferral && referral && !referral.error) {
+    if (!referral.chartFound) riskBadge = "Risk: Not available";
+    else if (referral.riskTotal) riskBadge = `${referral.riskCount} of ${referral.riskTotal} risk factors`;
+    else riskBadge = `${referral.riskCount} risk factors`;
+  }
   const hiddenKeywords = HIDDEN_QUESTION_KEYWORDS_BY_ROLE[role] || [];
   const defaultQuestions = hiddenKeywords.length
     ? rawDefaultQuestions.filter((q) => !hiddenKeywords.some((kw) => q.toLowerCase().includes(kw)))
@@ -226,8 +229,11 @@ export default function ConversationCard() {
           <p className="mt-3 text-sm text-red-600">Error: {chatError}</p>
         ) : activeTab === "summary" ? (
           summaryTable ? (
-            <div className={isReferral ? "mx-2 mt-3 max-w-3xl rounded-lg border border-gray-100 bg-white p-3" : "mt-3 overflow-x-auto px-2"}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={isReferral ? riskSummaryComponents : markdownTableComponents}>
+            <div className={isReferral ? "mx-2 mt-3 rounded-lg border border-gray-100 bg-white p-3" : "mt-3 overflow-x-auto px-2"}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={isReferral ? { ...riskSummaryComponents, ...markdownTableComponents } : markdownTableComponents}
+              >
                 {summaryTable}
               </ReactMarkdown>
             </div>
