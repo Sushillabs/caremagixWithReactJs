@@ -21,9 +21,9 @@ const statusChipClass = (text) => {
 };
 
 export const riskSummaryComponents = {
-  h2: ({ children }) => <h2 className="text-sm font-semibold text-gray-800">{children}</h2>,
+  h2: ({ children }) => <h2 className="text-sm font-bold text-gray-800">{children}</h2>,
   h3: ({ children }) => (
-    <h3 className="mt-3 border-t border-gray-100 pt-3 text-xs font-semibold leading-snug text-gray-800">{children}</h3>
+    <h3 className="mt-3 border-t border-gray-100 pt-3 text-xs font-bold leading-snug text-gray-800">{children}</h3>
   ),
   p: ({ children }) => <p className="mt-1 text-xs leading-relaxed text-gray-600">{children}</p>,
   strong: ({ children }) => {

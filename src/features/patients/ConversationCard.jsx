@@ -9,8 +9,9 @@ import { Download } from "lucide-react";
 import { Spinner } from "../../components/Spiner";
 import ChatLoader from "../../components/ChatLoader";
 import useAskQuestion from "../../hooks/useAskQuestion";
-import { markdownTableComponents, riskSummaryComponents } from "../../utils/markdownComponents";
+import { markdownTableComponents } from "../../utils/markdownComponents";
 import DocReferenceModal from "./DocReferenceModal";
+import RiskSummary from "./RiskSummary";
 
 const TABS = [
   { key: "conversation", label: "Conversation" },
@@ -230,12 +231,13 @@ export default function ConversationCard() {
         ) : activeTab === "summary" ? (
           summaryTable ? (
             <div className={isReferral ? "mx-2 mt-3 rounded-lg border border-gray-100 bg-white p-3" : "mt-3 overflow-x-auto px-2"}>
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={isReferral ? { ...riskSummaryComponents, ...markdownTableComponents } : markdownTableComponents}
-              >
-                {summaryTable}
-              </ReactMarkdown>
+              {isReferral ? (
+                <RiskSummary summary={summaryTable} factors={referral?.factors || []} />
+              ) : (
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTableComponents}>
+                  {summaryTable}
+                </ReactMarkdown>
+              )}
             </div>
           ) : (
             <p className={`mt-3 px-2 text-sm ${referral?.error && isReferral ? "text-red-600" : "text-gray-400"}`}>{emptySummaryText}</p>

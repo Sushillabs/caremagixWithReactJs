@@ -3,6 +3,12 @@ import { getPatientChat, getHospitalizationRisk } from '../api/hospitalApi';
 
 const toReferral = (res) => ({
   summary: res?.summary || '',
+  factors: (Array.isArray(res?.factors) ? res.factors : []).map((f) => ({
+    key: f?.key || '',
+    label: f?.label || '',
+    status: f?.status || '',
+    evidence: f?.evidence || '',
+  })),
   questions: Object.values(res?.questions || {}),
   riskCount: res?.risk_count ?? 0,
   riskTotal: res?.factors?.length || 0,
