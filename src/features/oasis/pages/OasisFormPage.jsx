@@ -139,7 +139,6 @@ function OasisFormShell({ schema }) {
 
   const prefill = usePrefillJob({ formKey: schema.formKey, patientId });
   const busy = prefill.running;
-  const autoPrefillStarted = useRef(false);
 
   const runPrefill = async () => {
     const result = await prefill.run();
@@ -206,13 +205,6 @@ function OasisFormShell({ schema }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId, schema.formKey, isReview]);
-
-  useEffect(() => {
-    if (loading || isReview || !patientId || autoPrefillStarted.current) return;
-    autoPrefillStarted.current = true;
-    runPrefill();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, isReview, patientId]);
 
   useEffect(() => {
     const subscription = methods.watch((_, { name }) => {
@@ -458,17 +450,15 @@ function OasisFormShell({ schema }) {
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-          {isReview && (
-            <button
-              type="button"
-              onClick={() => setShowFillConfirm(true)}
-              disabled={busy}
-              className="flex items-center gap-1.5 rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
-            >
-              <FileInput size={13} />
-              {busy ? "Filling…" : "Fill from chart"}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowFillConfirm(true)}
+            disabled={busy || loading || !patientId}
+            className="flex items-center gap-1.5 rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
+          >
+            <FileInput size={13} />
+            {busy ? "Filling…" : "Fill from chart"}
+          </button>
           <button
             type="button"
             onClick={handleDownloadPdf}
