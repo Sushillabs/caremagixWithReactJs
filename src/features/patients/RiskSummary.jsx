@@ -23,7 +23,10 @@ function splitRiskSection(markdown) {
 
   const items = [];
   for (const raw of lines.slice(start + 1, end)) {
-    const line = raw.trim().replace(/^[-*]\s+/, "").replace(/\*\*/g, "");
+    const line = raw
+      .trim()
+      .replace(/^[-*]\s+/, "")
+      .replace(/\*\*/g, "");
     if (!line) continue;
     const match = /^([^.:]{1,80})[.:]\s+(.+)$/.exec(line);
     items.push(match ? { label: match[1].trim(), value: match[2].trim() } : { label: "", value: line });
@@ -52,17 +55,19 @@ function FactorRows({ factors }) {
   return factors.map((factor, i) => (
     <div key={factor.key || i} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:gap-3">
       <dt className="shrink-0 text-xs font-bold leading-snug text-gray-800 sm:w-64">{factor.label}</dt>
-      <dd className="min-w-0 flex-1 text-xs leading-relaxed text-gray-600">
-        {factor.status && (
-          <span
-            className={`mr-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              STATUS_CLASS[factor.status.toLowerCase()] || "bg-gray-100 text-gray-600"
-            }`}
-          >
-            {factor.status}
-          </span>
-        )}
-        <span className="break-words">{factor.evidence}</span>
+      <dd className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-relaxed text-gray-600">
+        <span className="w-16 shrink-0">
+          {factor.status && (
+            <span
+              className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight ${
+                STATUS_CLASS[factor.status.toLowerCase()] || "bg-gray-100 text-gray-600"
+              }`}
+            >
+              {factor.status}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1 break-words">{factor.evidence}</span>
       </dd>
     </div>
   ));
@@ -85,7 +90,7 @@ export default function RiskSummary({ summary, factors = [] }) {
     <>
       <Markdown text={section ? section.before : summary} />
       <div className="mt-3 border-t border-gray-100 pt-3 first:mt-0 first:border-t-0 first:pt-0">
-        <h3 className="text-xs font-bold leading-snug text-gray-800">{section?.title || "Hospitalization risk"}</h3>
+        <h3 className="text-xs font-bold leading-snug text-gray-800">{"Hospitalization Risk (OASIS M1033)"}</h3>
         <dl className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-100">
           {factors.length ? <FactorRows factors={factors} /> : <LineRows items={section.items} />}
         </dl>
