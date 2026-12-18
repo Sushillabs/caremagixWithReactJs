@@ -113,8 +113,7 @@ function MedNameField({ base, index }) {
   }, [query]);
 
   const pick = (medication) => {
-    setValue(`${base}.name`, medication.name, { shouldDirty: true });
-    setValue(`${base}.dosage`, medication.dosage, { shouldDirty: true });
+    setValue(`${base}.name`, `${medication.name} ${medication.dosage}`.trim(), { shouldDirty: true });
     setQuery("");
     setOpen(false);
   };

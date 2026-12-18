@@ -5,21 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Until the project starts cutting real releases (see `package.json` version),
 entries live under `[Unreleased]`.
 
+#### Added — OASIS: Interactions section in SOC Additional Fields
+
+New "Interactions" section before Staff Signature with a 6-line "Drug Regimen
+Review" note, saved as `agency_assessment.interactions.drug_regimen_review`.
+Medications: a picked medicine now fills "Medication name & strength" with
+name + strength; Dosage is left for the user to type.
+
 #### Added — Patient Details: Referral (hospitalization risk)
 
 "Referral" header button (caregiver, physician) opens the latest Referral
 document via `POST /v1/hospitalization_risk`. Same card and tabs: header
-"Referral" + "N of 8 risk factors" badge, summary with Yes / No / Not
-documented chips, the 8 fixed questions. Home brings back the old data.
-Disabled when the patient has no Referral document.
+"Referral" + "N of 8 risk factors" badge, the 8 fixed questions. Home brings
+back the old data. Disabled when the patient has no Referral document.
+Summary: markdown with bold headings; its "Hospitalization risk" section is
+drawn from `factors[]` (bold label, status exactly as BE sends, evidence).
 
 #### Added — OASIS: Prefill from chart (all forms)
 
-Fill mode prefills automatically; review mode has "Fill from chart" with a
-confirm popup. `GET /v1/oasis/prefill` + poll `prefill/status/{job_id}` every
-2 s; form locked with a progress banner while running. Fills only
-`extracted_keys` from `mapped_data`; user saves. Unsaved dot and the Back
-"Leave without saving" popup now on all forms.
+"Fill from chart" button in fill and review mode, with a confirm popup (no
+auto-fill on open). `GET /v1/oasis/prefill` + poll `prefill/status/{job_id}`
+every 2 s; form locked with a progress banner while running. Fills only
+`extracted_keys` from `mapped_data`; Additional Fields are replaced by the BE
+agency data; user saves. Unsaved dot and the Back "Leave without saving"
+popup now on all forms.
 
 #### Added — OASIS: Medications table in SOC Additional Fields
 

@@ -872,6 +872,12 @@ export const AGENCY_SECTIONS = [
   },
 
   {
+    id: "interactions",
+    label: "Interactions",
+    blocks: [{ type: "notes", key: "drug_regimen_review", label: "Drug Regimen Review", lines: 6 }],
+  },
+
+  {
     id: "signature",
     label: "Staff Signature",
     hint: "Sign once for the whole SOC assessment. Date and time fill in when you sign.",
