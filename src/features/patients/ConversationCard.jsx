@@ -11,7 +11,8 @@ import ChatLoader from "../../components/ChatLoader";
 import useAskQuestion from "../../hooks/useAskQuestion";
 import { markdownTableComponents } from "../../utils/markdownComponents";
 import DocReferenceModal from "./DocReferenceModal";
-import RiskSummary from "./RiskSummary";
+import ReferralReview from "./ReferralReview";
+import { countVerdicts } from "./referralUtils";
 
 const TABS = [
   { key: "conversation", label: "Conversation" },
@@ -160,9 +161,7 @@ export default function ConversationCard() {
     );
   };
 
-  const summaryTable = isReferral
-    ? referral?.summary?.trim() || ""
-    : !isMedication && typeof chatData?.[0] === "string" ? chatData[0].trim() : "";
+  const summaryTable = !isReferral && !isMedication && typeof chatData?.[0] === "string" ? chatData[0].trim() : "";
   // index 0 is the summary table, the last item is the MMTA question (not shown here), everything between is the default question list
   const rawDefaultQuestions = isReferral
     ? referral?.questions || []
@@ -170,12 +169,8 @@ export default function ConversationCard() {
   const emptySummaryText = isReferral
     ? referral?.error || (referral && !referral.chartFound ? "No chart data found." : "No summary available yet.")
     : "No summary available yet.";
-  let riskBadge = "";
-  if (isReferral && referral && !referral.error) {
-    if (!referral.chartFound) riskBadge = "Risk: Not available";
-    else if (referral.riskTotal) riskBadge = `${referral.riskCount} of ${referral.riskTotal} risk factors`;
-    else riskBadge = `${referral.riskCount} risk factors`;
-  }
+  const showReferralReview = isReferral && referral && !referral.error && referral.chartFound && referral.factors.length > 0;
+  const toResolve = showReferralReview ? countVerdicts(referral.factors).toResolve : 0;
   const hiddenKeywords = HIDDEN_QUESTION_KEYWORDS_BY_ROLE[role] || [];
   const defaultQuestions = hiddenKeywords.length
     ? rawDefaultQuestions.filter((q) => !hiddenKeywords.some((kw) => q.toLowerCase().includes(kw)))
@@ -186,8 +181,13 @@ export default function ConversationCard() {
       <div className="shrink-0 text-xs flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-gray-100 p-2 pb-0 bg-[#F0FDF4] compact:gap-y-0 compact:pt-1 md:gap-2 md:pb-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-xs font-bold text-gray-800">{isMedication ? "Medication" : sourceLabel}</h3>
-          {riskBadge && (
-            <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">{riskBadge}</span>
+          {showReferralReview && (
+            <span className="whitespace-nowrap rounded-full bg-rv-review-soft px-2 py-0.5 font-rv-mono text-[10.5px] font-semibold uppercase tracking-wider text-rv-review-text">
+              {toResolve} to resolve
+            </span>
+          )}
+          {isReferral && referral && !referral.error && !referral.chartFound && (
+            <span className="whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">Risk: Not available</span>
           )}
           {latestAnswerId && (
             <button
@@ -229,15 +229,21 @@ export default function ConversationCard() {
         ) : chatError ? (
           <p className="mt-3 text-sm text-red-600">Error: {chatError}</p>
         ) : activeTab === "summary" ? (
-          summaryTable ? (
-            <div className={isReferral ? "mx-2 mt-3 rounded-lg border border-gray-100 bg-white p-3" : "mt-3 overflow-x-auto px-2"}>
-              {isReferral ? (
-                <RiskSummary summary={summaryTable} factors={referral?.factors || []} />
-              ) : (
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTableComponents}>
-                  {summaryTable}
-                </ReactMarkdown>
-              )}
+          showReferralReview ? (
+            <ReferralReview
+              referral={referral}
+              request={{
+                patient_name: singleData?.patient_name,
+                patient_type: singleData?.patient_type,
+                patient_date: singleData?.patient_date,
+                dates: singleData?.dates,
+              }}
+            />
+          ) : summaryTable ? (
+            <div className="mt-3 overflow-x-auto px-2">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTableComponents}>
+                {summaryTable}
+              </ReactMarkdown>
             </div>
           ) : (
             <p className={`mt-3 px-2 text-sm ${referral?.error && isReferral ? "text-red-600" : "text-gray-400"}`}>{emptySummaryText}</p>

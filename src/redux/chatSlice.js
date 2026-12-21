@@ -1,18 +1,56 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { getPatientChat, getHospitalizationRisk } from '../api/hospitalApi';
 
+const toSource = (source) => {
+  const page = Number(source?.page);
+  if (!page) return null;
+  return { page, quote: source?.quote || '' };
+};
+
+const toPacket = (packet) => {
+  if (!packet) return null;
+  return {
+    source: packet.source || '',
+    kind: packet.kind || '',
+    totalPages: Number(packet.total_pages) || 0,
+  };
+};
+
+const toOverview = (overview) => {
+  if (!overview) return null;
+  const secondary = overview.secondary_dx;
+  return {
+    ageSex: overview.age_sex || '',
+    primaryDx: overview.primary_dx || '',
+    secondaryDx: Array.isArray(secondary) ? secondary : secondary ? [secondary] : [],
+    referralDate: overview.referral_date || '',
+    payer: overview.payer || '',
+    livingSituation: overview.living_situation || '',
+    codeStatus: overview.code_status || '',
+  };
+};
+
+const toRecommendation = (recommendation) => {
+  if (!recommendation?.text) return null;
+  return { verdict: (recommendation.verdict || '').toLowerCase(), text: recommendation.text };
+};
+
 const toReferral = (res) => ({
-  summary: res?.summary || '',
   factors: (Array.isArray(res?.factors) ? res.factors : []).map((f) => ({
     key: f?.key || '',
     label: f?.label || '',
     status: f?.status || '',
     evidence: f?.evidence || '',
+    verdict: (f?.verdict || '').toLowerCase(),
+    reason: f?.reason || f?.evidence || '',
+    source: toSource(f?.source),
   })),
   questions: Object.values(res?.questions || {}),
-  riskCount: res?.risk_count ?? 0,
-  riskTotal: res?.factors?.length || 0,
   chartFound: res?.chart_found !== false,
+  generatedOn: res?.generated_on || '',
+  packet: toPacket(res?.packet),
+  overview: toOverview(res?.overview),
+  recommendation: toRecommendation(res?.recommendation),
 });
 
 export const fetchReferralRisk = createAsyncThunk(

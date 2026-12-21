@@ -50,6 +50,7 @@ export const getPatientMeta = (patientName) =>
   http.get("/patient-meta", { params: { patient_name: patientName }, withAuth: true }).then((res) => res.data);
 export const getPatientChat = (data) => http.post("/generate_questions", data, { withAuth: true });
 export const getHospitalizationRisk = (data) => http.post("/v1/hospitalization_risk", data, { withAuth: true });
+export const getReferralPacketPage = (data) => http.post("/v1/referral_packet_page", data, { withAuth: true });
 export const askAPI = (data) => http.post("/ask", data, { withAuth: true });
 export const getDocRef = (data) => http.post("/doc-ref", data, { withAuth: true });
 // Stored chat for one document/collection — EHR sources scope by
