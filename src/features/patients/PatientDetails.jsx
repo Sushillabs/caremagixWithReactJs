@@ -494,7 +494,7 @@ export default function PatientDetails() {
     },
     {
       key: "visitPrep",
-      label: "Visit Prep",
+      label: "Pre Visit",
       icon: Stethoscope,
       group: "Care",
       show: canVisitPrep,
@@ -754,7 +754,7 @@ export default function PatientDetails() {
               onClick={openVisitPrep}
               className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
             >
-              Visit Prep
+              Pre Visit
             </button>
           )}
 
