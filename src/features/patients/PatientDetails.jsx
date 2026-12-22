@@ -809,7 +809,6 @@ export default function PatientDetails() {
         <VisitPrepPanel
           patientName={singleData?.patient_name}
           initialStep={visitPrepStep || searchParams.get("tab")}
-          onOpenAmbientAi={() => setActivePanel("ambientAi")}
         />
       ) : activePanel === "createProgress" ? (
         <TherapyProgressNotePanel patientName={patient?.name} />

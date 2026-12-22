@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Until the project starts cutting real releases (see `package.json` version),
 entries live under `[Unreleased]`.
 
+#### Changed — Pre Visit (KAIROS): record in the same step, auto exam plan
+
+"Visit Prep" button is now "Pre Visit"; panel heading is "KAIROS Clinical
+Decision Support System". Visit Notes step shows the Ambient AI recorder when
+there is no saved visit, after Discard, or on "Record again". Save opens the
+Exam Plan tab and starts a new plan with that recording (not while another plan
+is running). Leaving an unsaved recording asks first. If the visit cannot load:
+"Try again" and "Record visit".
+"New visit recorded after this plan" notice for recordings made in normal
+Ambient AI. SOAP boxes grow with their text (both Ambient AI screens).
+Exam plan card renamed to "Labs ordered today".
+
 #### Added — OASIS: Interactions section in SOC Additional Fields
 
 New "Interactions" section before Staff Signature with a 6-line "Drug Regimen

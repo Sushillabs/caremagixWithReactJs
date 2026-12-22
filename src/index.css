@@ -109,7 +109,8 @@ body {
 @media (hover: none) and (pointer: coarse) {
   input,
   select,
-  textarea:not([readonly], .small-text-ok) {
+  textarea:not([readonly], .small-text-ok),
+  .textarea-copy {
     font-size: max(16px, 1rem);
   }
 }

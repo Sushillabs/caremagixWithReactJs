@@ -106,6 +106,26 @@ function RecordingBody({ completedTranscript, interimText }) {
   );
 }
 
+const SOAP_TEXT = "col-start-1 row-start-1 w-full rounded-md border p-2 text-[13px] leading-relaxed whitespace-pre-wrap break-words";
+
+// The hidden copy of the text sets the height, so the textarea never needs its own scroll.
+function GrowingTextarea({ id, value, rows, onChange }) {
+  return (
+    <div className="grid grid-cols-1">
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${SOAP_TEXT} resize-none overflow-hidden border-gray-200 text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-400`}
+      />
+      <div aria-hidden="true" className={`${SOAP_TEXT} textarea-copy invisible border-transparent`}>
+        {`${value} `}
+      </div>
+    </div>
+  );
+}
+
 function ReviewBody({ session, fields, setFields }) {
   const [showTranscript, setShowTranscript] = useState(false);
   const generateFailed = !session.soap && session.error;
@@ -143,12 +163,14 @@ function ReviewBody({ session, fields, setFields }) {
 
       {FIELDS.map((field) => (
         <div key={field.key}>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-gray-500">{field.label}</label>
-          <textarea
+          <label htmlFor={`soap-${field.key}`} className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-gray-500">
+            {field.label}
+          </label>
+          <GrowingTextarea
+            id={`soap-${field.key}`}
             rows={field.rows}
             value={fields[field.key] || ""}
-            onChange={(e) => setFields((prev) => ({ ...prev, [field.key]: e.target.value }))}
-            className="w-full resize-none rounded-md border border-gray-200 p-2 text-[13px] text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+            onChange={(text) => setFields((prev) => ({ ...prev, [field.key]: text }))}
           />
         </div>
       ))}
@@ -156,7 +178,7 @@ function ReviewBody({ session, fields, setFields }) {
   );
 }
 
-export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
+export default function PhysicianAmbientAiPanel({ onOpenExamPlan, embedded = false, onSaved, onCancel, onPhaseChange }) {
   const session = usePhysicianAmbientSession();
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clearCount, setClearCount] = useState(0);
@@ -169,9 +191,14 @@ export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
   // Timeline). Matters even more here: the mic is already committed to
   // Ambient AI's own purpose.
   useEffect(() => {
+    if (embedded) return undefined;
     setAssistantHidden?.(true);
     return () => setAssistantHidden?.(false);
-  }, [setAssistantHidden]);
+  }, [embedded, setAssistantHidden]);
+
+  useEffect(() => {
+    onPhaseChange?.(session.phase);
+  }, [session.phase, onPhaseChange]);
 
   useEffect(() => {
     if (session.soap) setFields(session.soap);
@@ -193,6 +220,11 @@ export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
     if (window.confirm("Discard this visit note without saving?")) session.reset();
   };
 
+  const handleSave = async () => {
+    const savedSessionId = await session.saveNote(fields);
+    if (savedSessionId) onSaved?.(savedSessionId);
+  };
+
   const handleClearTranscript = () => {
     if (!window.confirm("Clear the transcript and start over? What was said so far will be removed.")) return;
     session.clearTranscript();
@@ -201,11 +233,16 @@ export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col rounded-lg border border-gray-200 bg-white">
+    <div className={`relative flex min-h-0 flex-1 flex-col bg-white ${embedded ? "overflow-y-auto" : "rounded-lg border border-gray-200"}`}>
       {session.phase === "idle" && (
         <>
           <div className="flex items-center justify-between border-b border-gray-100 bg-[#F0FDF4] px-3 py-2">
             <span className="text-xs font-bold text-gray-800">Ambient AI — Visit Notes</span>
+            {onCancel && (
+              <button type="button" onClick={onCancel} className="min-h-8 text-xs font-semibold text-gray-500 hover:text-gray-700">
+                Cancel
+              </button>
+            )}
           </div>
           {session.error && <p className="px-3 pt-2 text-xs text-red-600">{session.error}</p>}
           <IdleBody patientName={session.patientName} onStart={session.beginSession} />
@@ -262,7 +299,7 @@ export default function PhysicianAmbientAiPanel({ onOpenExamPlan }) {
               </button>
               <button
                 type="button"
-                onClick={() => session.saveNote(fields)}
+                onClick={handleSave}
                 disabled={session.phase === "saving" || (!session.soap && !!session.error)}
                 className="rounded-md bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
               >

@@ -5,6 +5,7 @@ import BriefView from "./BriefView";
 import ExamPlanView from "./ExamPlanView";
 import ExamPlanEditor from "./ExamPlanEditor";
 import VisitTranscript from "./VisitTranscript";
+import PhysicianAmbientAiPanel from "../patients/PhysicianAmbientAiPanel";
 import cleanPlan from "./cleanPlan";
 import useBriefJob from "./useBriefJob";
 import useExamPlanJob from "./useExamPlanJob";
@@ -25,6 +26,10 @@ const asUtc = (value) => (/(Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`
 
 const formatWhen = (value) =>
   value ? new Date(asUtc(value)).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
+const isLater = (a, b) => !!a && !!b && new Date(asUtc(a)) > new Date(asUtc(b));
+
+const UNSAVED_PHASES = ["recording", "generating", "review", "saving"];
 
 function VersionPicker({ versions, selectedRunId, onSelect }) {
   if (versions.length < 2) return null;
@@ -98,11 +103,13 @@ function RunningBanner({ text }) {
   );
 }
 
-export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbientAi }) {
+export default function VisitPrepPanel({ patientName, initialStep }) {
   const [active, setActive] = useState(STEPS.some((step) => step.key === initialStep) ? initialStep : "brief");
   const patientKey = toPatientKey(patientName);
   const ambient = useAmbientVisit(patientKey);
   const visit = ambient.visit;
+  const [isRecordingAgain, setIsRecordingAgain] = useState(false);
+  const [recorderPhase, setRecorderPhase] = useState("idle");
   const briefJob = useBriefJob(patientName);
   const examJob = useExamPlanJob(patientName, visit);
   const { setAssistantHidden } = useOutletContext() || {};
@@ -121,6 +128,13 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
 
   const hasBrief = !!briefJob.brief;
   const done = { brief: hasBrief, visit: !!visit, exam: !!examJob.plan };
+
+  const hasUnsavedVisit = active === "visit" && UNSAVED_PHASES.includes(recorderPhase);
+  const showRecorder =
+    active === "visit" && (isRecordingAgain || hasUnsavedVisit || (!ambient.isLoading && !ambient.error && !visit));
+
+  const activePlan = examJob.versions.find((v) => v.is_active);
+  const hasNewerVisit = isLater(visit?.saved_at, activePlan?.created_at);
 
   const [draft, setDraft] = useState(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -149,8 +163,11 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
   };
 
   const selectStep = (key) => {
-    if (key === active || !confirmDiscard()) return;
+    if (key === active || recorderPhase === "saving" || !confirmDiscard()) return;
+    if (hasUnsavedVisit && !window.confirm("Leave this recording? The visit note is not saved yet.")) return;
     setDraft(null);
+    setIsRecordingAgain(false);
+    setRecorderPhase("idle");
     setActive(key);
   };
 
@@ -159,14 +176,22 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
     examJob.selectVersion(runId);
   };
 
-  const generateExamPlan = () => {
+  const generateExamPlan = (sessionId) => {
     if (!confirmDiscard()) return;
     if (examJob.edited && !window.confirm("Generate a new AI exam plan? It replaces the plan shown here. Your saved edits stay on the old plan.")) {
       return;
     }
     setDraft(null);
     setJustSaved(false);
-    examJob.generate();
+    examJob.generate(sessionId);
+  };
+
+  const handleVisitSaved = (sessionId) => {
+    setIsRecordingAgain(false);
+    setRecorderPhase("idle");
+    setActive("exam");
+    const isPlanBusy = examJob.isStarting || examJob.isRunning;
+    if (hasBrief && !isPlanBusy) generateExamPlan(sessionId);
   };
 
   return (
@@ -191,16 +216,16 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
             </button>
           </>
         )}
-        {active === "visit" && (
+        {active === "visit" && visit && !showRecorder && (
           <>
-            {visit?.pdf_path && (
+            {visit.pdf_path && (
               <button type="button" onClick={() => window.open(visit.pdf_path, "_blank")} className={SECONDARY_BTN}>
                 <FileText size={14} />
                 View SOAP notes
               </button>
             )}
-            <button type="button" onClick={onOpenAmbientAi} className={PRIMARY_BTN}>
-              {visit ? "Record again" : "Open Ambient AI"}
+            <button type="button" onClick={() => setIsRecordingAgain(true)} className={PRIMARY_BTN}>
+              Record again
             </button>
           </>
         )}
@@ -234,7 +259,7 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
             )}
             <button
               type="button"
-              onClick={generateExamPlan}
+              onClick={() => generateExamPlan()}
               disabled={examJob.isStarting || examJob.isRunning || !hasBrief || !patientName}
               className={PRIMARY_BTN}
             >
@@ -246,7 +271,16 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
 
       <StepBar active={active} done={done} onSelect={selectStep} />
 
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
+      {showRecorder && (
+        <PhysicianAmbientAiPanel
+          embedded
+          onSaved={handleVisitSaved}
+          onCancel={visit || (ambient.error && isRecordingAgain) ? () => setIsRecordingAgain(false) : undefined}
+          onPhaseChange={setRecorderPhase}
+        />
+      )}
+
+      <div className={`min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 ${showRecorder ? "hidden" : ""}`}>
         {active === "brief" && (
           <>
             {briefJob.isRunning && <RunningBanner text={previsitProgress(briefJob.run).text} />}
@@ -262,7 +296,21 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
         {active === "visit" && (
           <>
             {ambient.isLoading && <p className="text-sm text-gray-400">Loading...</p>}
-            {ambient.error && <p className="text-sm text-red-600">{ambient.error}</p>}
+            {ambient.error && (
+              <div className="space-y-2">
+                <p className="text-sm text-red-600">{ambient.error}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => ambient.refetch()} disabled={ambient.isFetching} className={SECONDARY_BTN}>
+                    {ambient.isFetching ? "Loading..." : "Try again"}
+                  </button>
+                  {!visit && (
+                    <button type="button" onClick={() => setIsRecordingAgain(true)} className={PRIMARY_BTN}>
+                      Record visit
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             {visit && (
               <>
                 <p className="flex items-center gap-2 text-sm text-emerald-800">
@@ -271,11 +319,6 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
                 </p>
                 <VisitTranscript visit={visit} />
               </>
-            )}
-            {!ambient.isLoading && !ambient.error && !visit && (
-              <p className="text-sm text-gray-600">
-                No visit recorded yet. Record the visit with Ambient AI, generate the visit note there, then come back for the Exam Plan.
-              </p>
             )}
           </>
         )}
@@ -294,11 +337,19 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
                 </button>
               </p>
             )}
-            {hasBrief && !ambient.isLoading && !visit && !examJob.plan && (
+            {hasBrief && !ambient.isLoading && !visit && !examJob.plan && !examJob.isRunning && (
               <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-800">
                 No Ambient AI visit found for this patient. Record the visit first.{" "}
-                <button type="button" onClick={onOpenAmbientAi} className="inline-flex min-h-8 items-center font-medium underline">
-                  Open Ambient AI
+                <button type="button" onClick={() => selectStep("visit")} className="inline-flex min-h-8 items-center font-medium underline">
+                  Go to Visit Notes
+                </button>
+              </p>
+            )}
+            {hasBrief && hasNewerVisit && !isEditing && !examJob.isStarting && !examJob.isRunning && (
+              <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-800">
+                New visit recorded after this plan.{" "}
+                <button type="button" onClick={() => generateExamPlan()} className="inline-flex min-h-8 items-center font-medium underline">
+                  Generate new
                 </button>
               </p>
             )}

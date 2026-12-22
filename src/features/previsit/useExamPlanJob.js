@@ -89,7 +89,7 @@ export default function useExamPlanJob(patientName, visit) {
     queryClient.invalidateQueries({ queryKey: ["examPlan", "versions", patientKey] });
   }, [run?.status, patientKey, queryClient]);
 
-  const generate = async () => {
+  const generate = async (sessionId = visit?.session_id) => {
     setStartError(null);
     setCachedResult(null);
     setSelectedRunId(null);
@@ -97,7 +97,7 @@ export default function useExamPlanJob(patientName, visit) {
     try {
       const res = await startExamPlan({
         patient_name: patientName,
-        ...(visit?.session_id ? { ambient_session_id: visit.session_id } : {}),
+        ...(sessionId ? { ambient_session_id: sessionId } : {}),
       });
       if (res?.status === "completed" && res.visit_plan) {
         setCachedResult(res);

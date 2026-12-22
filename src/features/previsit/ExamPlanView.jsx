@@ -13,7 +13,9 @@ const MISSING_MARKERS = [
 ];
 
 const isMissing = (text) => {
-  const value = String(text || "").trim().toLowerCase();
+  const value = String(text || "")
+    .trim()
+    .toLowerCase();
   return !value || MISSING_MARKERS.some((marker) => value.includes(marker));
 };
 
@@ -143,7 +145,7 @@ export default function ExamPlanView({ plan }) {
         )}
 
         {labs.length > 0 && (
-          <Card title="Labs today" wide>
+          <Card title="Labs ordered today" wide>
             <ul className="divide-y divide-gray-100 md:hidden">
               {labs.map((lab, i) => (
                 <li key={lab.id || i} className="py-1.5 first:pt-0 last:pb-0">

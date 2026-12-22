@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 
-const INPUT = "w-full rounded-md border border-gray-300 px-2 py-1.5 text-base text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 md:text-sm";
+const INPUT =
+  "w-full rounded-md border border-gray-300 px-2 py-1.5 text-base text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 md:text-sm";
 const SUGGESTION_TAG = "Suggestion - physician decides";
 
 function Card({ title, children }) {
@@ -117,7 +118,7 @@ export default function ExamPlanEditor({ draft, setDraft }) {
         <TextArea label="Vitals and exam" value={exam.live_exam} onChange={(v) => setExam("live_exam", v)} rows={3} />
       </Card>
 
-      <Card title="Labs today">
+      <Card title="Labs ordered today">
         {labs.map((lab, i) => (
           <Row key={i} meta={lab.id ? `#${lab.id}` : `Lab ${i + 1}`} onRemove={() => setExam("labs_ordered_today", removeAt(labs, i))}>
             <TextInput label="Test" value={lab.test} onChange={(v) => setLab(i, { test: v })} />
@@ -158,7 +159,11 @@ export default function ExamPlanEditor({ draft, setDraft }) {
           >
             <TextArea label="Action" value={item.action} onChange={(v) => setPlanItem(i, { action: v })} />
             <TextArea label="Why" value={item.why} onChange={(v) => setPlanItem(i, { why: v })} />
-            <TextArea label="Record (patient record source)" value={item.source?.patient_record} onChange={(v) => setPlanSource(i, "patient_record", v)} />
+            <TextArea
+              label="Record (patient record source)"
+              value={item.source?.patient_record}
+              onChange={(v) => setPlanSource(i, "patient_record", v)}
+            />
             <TextArea label="Reference (Harrison)" value={item.source?.harrison} onChange={(v) => setPlanSource(i, "harrison", v)} />
           </Row>
         ))}
@@ -188,11 +193,7 @@ export default function ExamPlanEditor({ draft, setDraft }) {
 
       <Card title="Prevention">
         {prevention.map((item, i) => (
-          <Row
-            key={i}
-            meta={item.id ? `#${item.id}` : `Item ${i + 1}`}
-            onRemove={() => setTop("prevention_checklist", removeAt(prevention, i))}
-          >
+          <Row key={i} meta={item.id ? `#${item.id}` : `Item ${i + 1}`} onRemove={() => setTop("prevention_checklist", removeAt(prevention, i))}>
             <TextInput label="Item" value={item.action || item.item} onChange={(v) => setPrevention(i, { action: v })} />
             <TextArea label="Status or reason" value={item.reason} onChange={(v) => setPrevention(i, { reason: v })} />
             <TextArea label="Source" value={item.source} onChange={(v) => setPrevention(i, { source: v })} />

@@ -58,6 +58,14 @@ export default function usePhysicianAmbientSession() {
   // Which patient the running session was started for — compared against the
   // redux-selected patient below to catch a mid-visit patient switch.
   const activePatientNameRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const pushUtterance = useCallback((text) => {
     if (!text) return;
@@ -85,6 +93,7 @@ export default function usePhysicianAmbientSession() {
         patient_name: patientData?.patient_name,
         patient_type: patientData?.patient_type,
       });
+      if (!isMountedRef.current) return;
       activePatientNameRef.current = patientData?.patient_name || null;
       setSessionId(session.session_id);
       await voice.start();
@@ -178,12 +187,15 @@ export default function usePhysicianAmbientSession() {
         setSaveResult(result);
         setPhase("saved");
         refreshOpenPatient(NEW_DOC_REFRESH_DELAY_MS);
+        queryClient.invalidateQueries({ queryKey: ambientVisitKey(toPatientKey(activePatientNameRef.current)) });
+        return sessionId;
       } catch (err) {
         setError(errorMessage(err, "Could not save the visit note"));
         setPhase("review");
+        return null;
       }
     },
-    [sessionId, noteText, refreshOpenPatient]
+    [sessionId, noteText, refreshOpenPatient, queryClient]
   );
 
   const reset = useCallback(() => {

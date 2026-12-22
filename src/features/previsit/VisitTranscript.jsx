@@ -4,7 +4,6 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 export default function VisitTranscript({ visit }) {
   const [open, setOpen] = useState(true);
   const transcript = visit?.transcript?.trim();
-  const isRecording = visit?.status === "listening" && !transcript;
 
   return (
     <div className="space-y-2">
@@ -19,11 +18,7 @@ export default function VisitTranscript({ visit }) {
 
       {open && (
         <div className="max-h-72 overflow-y-auto rounded-md border border-gray-100 bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">
-          {isRecording ? (
-            <p className="text-gray-400">Recording in progress...</p>
-          ) : (
-            <p className="whitespace-pre-wrap break-words">{transcript || "No transcript captured."}</p>
-          )}
+          <p className="whitespace-pre-wrap break-words">{transcript || "No transcript captured."}</p>
         </div>
       )}
 

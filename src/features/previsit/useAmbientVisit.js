@@ -16,9 +16,14 @@ export default function useAmbientVisit(patientKey) {
     staleTime: 0,
   });
 
+  const latest = query.data;
+  const isSaved = latest?.status === "saved" && !!latest.transcript?.trim();
+
   return {
-    visit: query.data || null,
+    visit: isSaved ? latest : null,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
     error: query.isError ? query.error?.response?.data?.message || "Could not load the visit recording" : null,
   };
 }
