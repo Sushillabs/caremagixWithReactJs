@@ -172,7 +172,7 @@ export default function VisitPrepPanel({ patientName, initialStep, onOpenAmbient
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-gray-200 bg-white">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-100 bg-[#F0FDF4] px-3 py-1.5">
-        <h3 className="mr-auto text-xs font-bold text-gray-800">Pre Visit</h3>
+        <h3 className="mr-auto text-xs font-bold text-gray-800">KAIROS Clinical Decision Support System</h3>
         {active === "brief" && (
           <>
             {briefJob.brief && briefJob.runId && (
